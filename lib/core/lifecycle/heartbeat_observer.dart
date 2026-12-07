@@ -2,16 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../../features/auth/data/auth_repository.dart';
-
 class HeartbeatObserver extends StatefulWidget {
   const HeartbeatObserver({
     super.key,
-    required this.repository,
+    required this.onHeartbeat,
     required this.authenticated,
     required this.child,
   });
-  final AuthRepository repository;
+  final Future<void> Function() onHeartbeat;
   final bool authenticated;
   final Widget child;
 
@@ -43,9 +41,9 @@ class _HeartbeatObserverState extends State<HeartbeatObserver>
     if (widget.authenticated && resumed) {
       _timer = Timer.periodic(
         const Duration(seconds: 60),
-        (_) => widget.repository.presence().catchError((_) {}),
+        (_) => widget.onHeartbeat().catchError((_) {}),
       );
-      widget.repository.presence().catchError((_) {});
+      widget.onHeartbeat().catchError((_) {});
     }
   }
 

@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../data/courses_repository.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
-import '../../auth/application/auth_controller.dart';
 
 class CoursesScreen extends ConsumerStatefulWidget {
   const CoursesScreen({super.key});
@@ -35,7 +35,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
       _error = null;
     });
     try {
-      final result = await ref.read(authRepositoryProvider).examCatalog(
+      final result = await ref.read(coursesRepositoryProvider).catalog(
         page: _page,
         size: 10,
         category: _category,

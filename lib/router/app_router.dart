@@ -1,25 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../theme/editorial_colors.dart';
-import '../../features/auth/presentation/auth_screens.dart';
-import '../../features/profile/presentation/profile_screen.dart';
-import '../../features/contact/presentation/contact_screen.dart';
-import '../../features/courses/presentation/courses_screen.dart';
-import '../../features/courses/presentation/course_detail_screen.dart';
-import '../../features/home/presentation/home_screen.dart';
-import '../../features/courses/presentation/exam_take_screen.dart';
-import '../../features/courses/presentation/test_result_screen.dart';
-import '../../features/courses/presentation/dictation_take_screen.dart';
-import '../../features/ai/presentation/ai_assistant_sheet.dart';
-import '../../features/notifications/presentation/notifications_screen.dart';
-import '../../features/notifications/application/notification_badge_controller.dart';
-import '../../features/teachers/presentation/teacher_application_screen.dart';
-import '../../features/payments/presentation/payment_result_screen.dart';
-import '../lifecycle/heartbeat_observer.dart';
-import '../../features/auth/application/auth_controller.dart';
-import '../../features/classrooms/presentation/classrooms_screen.dart';
-import '../../features/admin/presentation/admin_screens.dart';
+import '../core/theme/editorial_colors.dart';
+import '../features/auth/presentation/auth_screens.dart';
+import '../features/profile/presentation/profile_screen.dart';
+import '../features/contact/presentation/contact_screen.dart';
+import '../features/courses/presentation/courses_screen.dart';
+import '../features/courses/presentation/course_detail_screen.dart';
+import '../features/home/presentation/home_screen.dart';
+import '../features/exam/presentation/exam_take_screen.dart';
+import '../features/results/presentation/test_result_screen.dart';
+import '../features/dictation/presentation/dictation_take_screen.dart';
+import '../features/ai/presentation/ai_assistant_sheet.dart';
+import '../features/notifications/presentation/notifications_screen.dart';
+import '../features/notifications/application/notification_badge_controller.dart';
+import '../features/teacher_application/presentation/teacher_application_screen.dart';
+import '../features/payments/presentation/payment_result_screen.dart';
+import '../core/lifecycle/heartbeat_observer.dart';
+import '../core/providers/network_providers.dart';
+import '../features/auth/application/auth_controller.dart';
+import '../features/classrooms/presentation/classrooms_screen.dart';
+import '../features/admin/presentation/admin_screens.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -154,7 +155,6 @@ Widget _buildTabScreen(_Tab route, GoRouterState state) => switch (route.path) {
   '/profile' => const ProfileScreen(),
   '/courses' => const CoursesScreen(),
   '/notifications' => const NotificationsScreen(),
-  '/teacher/application' => const TeacherApplicationScreen(),
   '/classrooms' => ClassroomsScreen(
     joinCode: state.uri.queryParameters['joinCode'],
   ),
@@ -189,7 +189,7 @@ class _AppShell extends ConsumerWidget {
     final repo = ref.watch(authRepositoryProvider);
     final unreadCount = ref.watch(notificationBadgeProvider);
     return HeartbeatObserver(
-      repository: repo,
+      onHeartbeat: repo.presence,
       authenticated: auth.valueOrNull != null,
       child: Scaffold(
         body: Stack(

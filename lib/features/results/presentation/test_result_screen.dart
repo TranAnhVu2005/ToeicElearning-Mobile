@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
 import '../../ai/presentation/ai_assistant_sheet.dart';
-import '../../auth/application/auth_controller.dart';
+import '../data/results_repository.dart';
 
 class TestResultScreen extends ConsumerStatefulWidget {
   const TestResultScreen({super.key, required this.resultId, this.testId});
@@ -32,9 +32,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
       _error = null;
     });
     try {
-      _result = await ref
-          .read(authRepositoryProvider)
-          .examResult(widget.resultId);
+      _result = await ref.read(resultsRepositoryProvider).getResult(widget.resultId);
     } catch (e) {
       _error = e;
     }

@@ -1,12 +1,45 @@
 # ARCHITECTURE — Kiến trúc Flutter & Bộ thư viện
 
+## Cấu trúc đang dùng trong mã nguồn
+
+```text
+lib/
+├── app.dart                    # Composition root: theme, router, provider scope
+├── router/                     # Khai báo routes và nối các feature screen
+├── core/                       # Chỉ chứa nền tảng dùng chung, không chứa nghiệp vụ feature
+│   ├── config/ network/ providers/ storage/ lifecycle/ theme/ utils/ widgets/
+└── features/
+    ├── admin/                  # Dashboard và các màn hình quản trị
+    ├── ai/                     # Trợ lý Nuna, voice, TTS
+    ├── auth/                    # Đăng nhập, đăng ký, phiên và token
+    ├── classrooms/             # Lớp, thành viên, tài liệu, bài tập và PDF lớp
+    ├── contact/                # Liên hệ
+    ├── courses/                # Danh mục đề, chi tiết đề, quyền truy cập, bình luận
+    ├── dictation/              # Luyện nghe chép chính tả
+    ├── exam/                   # Phiên làm bài, lưu câu trả lời, nộp bài
+    ├── home/                   # Trang chủ và đề nổi bật
+    ├── notifications/          # Danh sách, thao tác và badge thông báo
+    ├── payments/               # Checkout VIP, trạng thái và lịch sử thanh toán
+    ├── profile/                # Hồ sơ, bảo mật và ghép các tab cá nhân
+    ├── results/                # Kết quả và lịch sử làm bài
+    └── teacher_application/    # Hồ sơ đăng ký giáo viên
+```
+
+Mỗi feature sở hữu `presentation/` và `data/` khi có UI và truy cập dữ liệu. `core/network/ApiClient` chỉ cung cấp thao tác HTTP chung; các endpoint nghiệp vụ và cách diễn giải phản hồi thuộc repository cùng feature. `AuthRepository` chỉ xử lý đăng nhập, đăng ký, Google OAuth, hồ sơ phiên hiện tại và heartbeat.
+
+Các màn hình tổng hợp có thể phối hợp repository của feature khác khi đó là một luồng điều hướng rõ ràng: `CourseDetailScreen` gọi Payments để checkout, còn tab cá nhân hiển thị dữ liệu từ Results và Payments. Không đặt API nghiệp vụ của feature kia vào repository hiện tại.
+
+`router/app_router.dart` là composition layer nên được phép import các màn hình feature. `core/` không được import `features/`; feature chỉ được import `core/` và các feature khác qua các giao diện/repository hẹp cho luồng tích hợp đã nêu.
+
 ## 1. Kiến trúc ứng dụng Flutter
 - Áp dụng **Feature-first Clean Architecture** (đồng bộ 1–1 với cấu trúc module ở backend & `frontend/src/services/`):
   - `presentation/`: Screens, Widgets, Riverpod Notifiers/Controllers.
   - `domain/`: Models/Entities (Freezed), Enum trạng thái, Validator thuần túy.
   - `data/`: Remote DataSources (Dio API calls theo `API_CONTRACT.md`), Local Storage, Repositories.
 
-### Cấu trúc thư mục đề xuất (`lib/`)
+### Cấu trúc phân lớp tham khảo ban đầu (`lib/`)
+
+> Đây là phác thảo trước khi triển khai, không phải cây thư mục hiện tại. Cây đang dùng được liệt kê ở mục “Cấu trúc đang dùng trong mã nguồn” phía trên.
 ```text
 lib/
 ├── main.dart

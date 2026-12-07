@@ -13,6 +13,7 @@ import '../../../core/theme/editorial_colors.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/dictation_repository.dart';
 
 class DictationAuthGuard extends ConsumerWidget {
   const DictationAuthGuard({super.key, required this.child});
@@ -89,9 +90,7 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     });
     try {
       _prefs = await SharedPreferences.getInstance();
-      final data = await ref
-          .read(authRepositoryProvider)
-          .examDictation(widget.testId);
+      final data = await ref.read(dictationRepositoryProvider).getDictation(widget.testId);
       _items = _flattenDictation(data);
       if (_items.isEmpty)
         throw const FormatException(

@@ -16,6 +16,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/editorial_colors.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/ai_repository.dart';
 
 Future<void> Function()? _stopNunaMedia;
 
@@ -161,7 +162,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     });
     _scrollToEnd();
     try {
-      final response = await ref.read(authRepositoryProvider).aiChat({
+      final response = await ref.read(aiRepositoryProvider).chat({
         'message': text,
         if (widget.resultId != null) 'resultId': widget.resultId,
         if (widget.questionId != null) 'questionId': widget.questionId,
@@ -297,9 +298,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
       final history = _messages
           .map((m) => {'role': m.role, 'content': m.content})
           .toList();
-      final response = await ref
-          .read(authRepositoryProvider)
-          .aiVoiceChat(
+      final response = await ref.read(aiRepositoryProvider).voiceChat(
             audioPath: path,
             resultId: widget.resultId,
             questionId: widget.questionId,
@@ -342,9 +341,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     if (chunks.isEmpty) return;
     try {
       for (final chunk in chunks) {
-        final bytes = await ref
-            .read(authRepositoryProvider)
-            .aiTts(chunk, language);
+        final bytes = await ref.read(aiRepositoryProvider).tts(chunk, language);
         final path =
             '${Directory.systemTemp.path}${Platform.pathSeparator}nuna_tts_${const Uuid().v4()}.mp3';
         await File(path).writeAsBytes(bytes, flush: true);

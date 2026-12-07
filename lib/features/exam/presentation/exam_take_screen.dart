@@ -12,7 +12,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
 import '../../ai/presentation/ai_assistant_sheet.dart';
-import '../../auth/application/auth_controller.dart';
+import '../data/exam_repository.dart';
 
 class ExamTakeScreen extends ConsumerStatefulWidget {
   const ExamTakeScreen({
@@ -62,8 +62,8 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
   Future<void> _initialize() async {
     try {
       _prefs = await SharedPreferences.getInstance();
-      final repository = ref.read(authRepositoryProvider);
-      _session = await repository.startExamSession(
+      final repository = ref.read(examRepositoryProvider);
+      _session = await repository.start(
         testId: widget.testId,
         mode: widget.part == null ? 'FULL' : 'PRACTICE',
         partNumbers: widget.part == null ? null : [widget.part!],
@@ -72,8 +72,8 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
         durationLimitMinutes: widget.part == null ? 120 : null,
       );
       final rawExam = widget.part == null
-          ? await repository.examDetails(widget.testId)
-          : await repository.examPart(widget.testId, widget.part!);
+          ? await repository.detail(widget.testId)
+          : await repository.part(widget.testId, widget.part!);
       _exam = rawExam;
       _questions = _extractQuestions(rawExam);
       if (_questions.isEmpty)
@@ -197,8 +197,8 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
         _pending.clear();
         try {
           await ref
-              .read(authRepositoryProvider)
-              .saveExamAnswers(
+              .read(examRepositoryProvider)
+              .saveAnswers(
                 _sessionId,
                 batch.entries
                     .map(
@@ -247,7 +247,7 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
     if (leave == true) {
       try {
         await _flushAnswers();
-        await ref.read(authRepositoryProvider).cancelExamSession(_sessionId);
+        await ref.read(examRepositoryProvider).cancel(_sessionId);
       } catch (_) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
@@ -298,7 +298,7 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
       final answerPayload = _answers.entries
           .map((e) => {'questionId': e.key, 'selectedAnswer': e.value})
           .toList();
-      final result = await ref.read(authRepositoryProvider).submitExam({
+      final result = await ref.read(examRepositoryProvider).submit({
         'sessionId': _sessionId,
         'submissionKey': key,
         'testId': widget.testId,

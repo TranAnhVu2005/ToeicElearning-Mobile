@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_controller.dart';
+import '../data/notifications_repository.dart';
 
 final notificationBadgeProvider =
     StateNotifierProvider<NotificationBadgeController, int>((ref) {
@@ -25,10 +26,7 @@ class NotificationBadgeController extends StateNotifier<int> {
   Future<void> refresh() async {
     if (_ref.read(authControllerProvider).valueOrNull == null) return;
     try {
-      final result = await _ref
-          .read(authRepositoryProvider)
-          .notificationUnreadCount();
-      state = (result['unreadCount'] as num?)?.toInt() ?? 0;
+      state = await _ref.read(notificationsRepositoryProvider).unreadCount();
     } catch (_) {
       // Keep the last known badge when the count endpoint is temporarily unavailable.
     }

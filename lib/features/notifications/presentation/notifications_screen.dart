@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/notifications_repository.dart';
 import '../application/notification_badge_controller.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -37,10 +38,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Future<void> _loadCount() async {
     try {
-      final count = await ref
-          .read(authRepositoryProvider)
-          .notificationUnreadCount();
-      _unreadCount = (count['unreadCount'] as num?)?.toInt() ?? 0;
+      _unreadCount = await ref.read(notificationsRepositoryProvider).unreadCount();
       ref.read(notificationBadgeProvider.notifier).setCount(_unreadCount);
       if (mounted) setState(() {});
     } catch (_) {
@@ -57,25 +55,19 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
     try {
       final requestedPage = page ?? 1;
-      final response = await ref
-          .read(authRepositoryProvider)
-          .notifications(
+      final response = await ref.read(notificationsRepositoryProvider).list(
             unreadOnly: _unreadOnly,
             category: _category,
             page: requestedPage,
             size: 20,
           );
-      final raw =
-          response['content'] ?? response['items'] ?? response['notifications'];
-      final items = raw is List
-          ? raw.whereType<Map>().map(Map<String, dynamic>.from).toList()
-          : <Map<String, dynamic>>[];
+      final raw = response['content'];
+      if (raw is! List || response['totalPages'] is! num) {
+        throw const FormatException('Invalid notification page response.');
+      }
+      final items = raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
       _page = requestedPage;
-      _totalPages =
-          (response['totalPages'] as num?)?.toInt() ??
-          (response['last'] == true
-              ? requestedPage
-              : requestedPage + (items.length == 20 ? 1 : 0));
+      _totalPages = (response['totalPages'] as num).toInt();
       _rows = append ? [..._rows, ...items] : items;
       _error = null;
     } catch (e) {
@@ -103,17 +95,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     await _load();
   }
 
-  String _id(Map<String, dynamic> row) =>
-      (row['notificationId'] ?? row['id'] ?? '').toString();
-  bool _isRead(Map<String, dynamic> row) =>
-      row['isRead'] == true || row['read'] == true;
+  String _id(Map<String, dynamic> row) => (row['id'] ?? '').toString();
+  bool _isRead(Map<String, dynamic> row) => row['isRead'] == true;
 
   Future<void> _markRead(Map<String, dynamic> row) async {
     if (_isRead(row)) return;
     final id = _id(row);
     if (id.isEmpty) return;
     try {
-      await ref.read(authRepositoryProvider).markNotificationRead(id);
+      await ref.read(notificationsRepositoryProvider).markRead(id);
       setState(() {
         row['isRead'] = true;
         _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
@@ -130,7 +120,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     setState(() => _busy = true);
     ref.read(notificationBadgeProvider.notifier).setCount(0);
     try {
-      await ref.read(authRepositoryProvider).markAllNotificationsRead();
+      await ref.read(notificationsRepositoryProvider).markAllRead();
       for (final row in _rows) {
         row['isRead'] = true;
       }
@@ -169,7 +159,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (confirmed != true) return;
     final wasUnread = !_isRead(row);
     try {
-      await ref.read(authRepositoryProvider).deleteNotification(_id(row));
+      await ref.read(notificationsRepositoryProvider).delete(_id(row));
       setState(() {
         _rows.remove(row);
         if (wasUnread) _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
@@ -202,7 +192,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     if (confirmed != true) return;
     setState(() => _busy = true);
     try {
-      await ref.read(authRepositoryProvider).deleteReadNotifications();
+      await ref.read(notificationsRepositoryProvider).deleteRead();
       await _load();
     } catch (e) {
       _notice('Không thể xóa thông báo đã đọc: $e');
@@ -384,10 +374,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Widget _notificationCard(Map<String, dynamic> row) {
     final read = _isRead(row);
     final category = (row['category'] ?? 'SYSTEM').toString();
-    final title = (row['title'] ?? row['notificationTitle'] ?? 'Thông báo')
-        .toString();
-    final body = (row['message'] ?? row['content'] ?? row['body'] ?? '')
-        .toString();
+    final title = (row['title'] ?? 'Thông báo').toString();
+    final body = (row['message'] ?? '').toString();
     return Card(
       elevation: 0,
       color: read ? Colors.white : EditorialColors.accentSoft,
@@ -440,7 +428,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 Text(body, maxLines: 4, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 6),
               Text(
-                (row['createdAt'] ?? row['createdDate'] ?? '').toString(),
+                (row['createdAt'] ?? '').toString(),
                 style: const TextStyle(
                   fontSize: 12,
                   color: EditorialColors.muted,

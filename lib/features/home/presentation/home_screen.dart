@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../courses/data/courses_repository.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
-import '../../auth/application/auth_controller.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -80,14 +80,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _error = null;
     });
     try {
-      final page = await ref
-          .read(authRepositoryProvider)
-          .examCatalog(page: 1, size: 10, category: 'ALL');
-      _featured = (page['content'] as List? ?? const [])
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .take(2)
-          .toList();
+      _featured = await ref.read(coursesRepositoryProvider).featured(size: 2);
     } catch (error) {
       _error = error;
     }

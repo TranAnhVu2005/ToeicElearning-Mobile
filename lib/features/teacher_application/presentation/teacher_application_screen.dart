@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/editorial_colors.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/teacher_application_repository.dart';
 
 class TeacherApplicationScreen extends ConsumerStatefulWidget {
   const TeacherApplicationScreen({super.key});
@@ -20,7 +21,7 @@ class _TeacherApplicationScreenState
   Object? _error;
 
   String get _status =>
-      (_application['status'] ?? _application['applicationStatus'] ?? 'NONE')
+      (_application['status'] ?? 'NONE')
           .toString()
           .toUpperCase();
   String? _deepString(Map<String, dynamic> map, String key) {
@@ -47,9 +48,7 @@ class _TeacherApplicationScreenState
       _error = null;
     });
     try {
-      _application = await ref
-          .read(authRepositoryProvider)
-          .myTeacherApplication();
+      _application = await ref.read(teacherApplicationRepositoryProvider).mine();
       if (_statement.text.isEmpty) {
         _statement.text = (_application['statement'] ?? '').toString();
       }
@@ -71,9 +70,7 @@ class _TeacherApplicationScreenState
     }
     setState(() => _submitting = true);
     try {
-      final result = await ref
-          .read(authRepositoryProvider)
-          .submitTeacherApplication(_statement.text.trim());
+      final result = await ref.read(teacherApplicationRepositoryProvider).submit(_statement.text.trim());
       final checkoutUrl = _deepString(result, 'checkoutUrl');
       _application = result;
       if (mounted) setState(() {});

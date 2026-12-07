@@ -1,18 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/dio_client.dart';
+import '../../../core/providers/network_providers.dart';
 import '../../../core/storage/secure_token_storage.dart';
 import '../data/auth_repository.dart';
-
-final secureTokenStorageProvider = Provider((ref) => SecureTokenStorage());
-final sessionExpiredProvider = StateProvider<bool?>((ref) => null);
-final dioClientProvider = Provider(
-  (ref) => DioClient(
-    tokenStorage: ref.watch(secureTokenStorageProvider),
-    onSessionExpired: (locked) =>
-        ref.read(sessionExpiredProvider.notifier).state = locked,
-  ),
-);
 final authRepositoryProvider = Provider(
   (ref) => AuthRepository(
     ref.watch(dioClientProvider),

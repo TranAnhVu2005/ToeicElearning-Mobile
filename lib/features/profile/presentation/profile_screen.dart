@@ -13,6 +13,9 @@ import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/profile_repository.dart';
+import '../../payments/data/payments_repository.dart';
+import '../../results/data/results_repository.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -36,10 +39,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       _error = null;
     });
     try {
-      final repo = ref.read(authRepositoryProvider);
       _rows = _tab == 2
-          ? await repo.history(testId: _historyTestId)
-          : await repo.payments(page: _paymentPage);
+          ? await ref.read(resultsRepositoryProvider).history(testId: _historyTestId)
+          : await ref.read(paymentsRepositoryProvider).history(page: _paymentPage);
       if (_tab == 3) _hasNextPaymentPage = _rows!.length == 10;
     } catch (e) {
       _error = e;
@@ -393,8 +395,7 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
     }
     setState(() => _busy = true);
     try {
-      final repo = ref.read(authRepositoryProvider);
-      final updated = await repo.updateProfile(
+      final updated = await ref.read(profileRepositoryProvider).update(
         name: _name.text.trim(),
         email: _email.text.trim(),
         phone: _phone.text.trim(),
@@ -499,9 +500,8 @@ class _SecurityFormState extends ConsumerState<_SecurityForm> {
     }
     setState(() => _busy = true);
     try {
-      final repo = ref.read(authRepositoryProvider);
       if (widget.user['hasLocalPassword'] == true) {
-        await repo.changePassword(_old.text, _new.text);
+        await ref.read(profileRepositoryProvider).changePassword(_old.text, _new.text);
       } else if (widget.user['canSetLocalPassword'] == true) {
         final clientId = Env.googleServerClientId;
         final account = await GoogleSignIn(
@@ -509,7 +509,7 @@ class _SecurityFormState extends ConsumerState<_SecurityForm> {
         ).signIn();
         final token = (await account?.authentication)?.idToken;
         if (token == null) throw StateError('Không lấy được Google idToken.');
-        await repo.setPassword(token, _new.text);
+        await ref.read(profileRepositoryProvider).setPassword(token, _new.text);
       } else {
         AppFeedback.toast(context, 'Tài khoản này không hỗ trợ đặt mật khẩu.');
         return;

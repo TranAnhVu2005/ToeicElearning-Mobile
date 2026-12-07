@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../data/payments_repository.dart';
+
 import '../../../core/theme/editorial_colors.dart';
-import '../../auth/application/auth_controller.dart';
 
 class PaymentResultScreen extends ConsumerStatefulWidget {
   const PaymentResultScreen({
@@ -47,9 +48,7 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
     });
     try {
       // The server status endpoint is the source of truth; redirect query status is ignored.
-      _payment = await ref
-          .read(authRepositoryProvider)
-          .paymentStatus(widget.transactionReference);
+      _payment = await ref.read(paymentsRepositoryProvider).status(widget.transactionReference);
       _error = null;
     } catch (e) {
       _error = e;
@@ -85,7 +84,7 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
   }
 
   String get _status =>
-      (_payment?['status'] ?? _payment?['transactionStatus'] ?? 'UNKNOWN')
+      (_payment?['status'] ?? 'UNKNOWN')
           .toString()
           .toUpperCase();
   bool get _pending =>

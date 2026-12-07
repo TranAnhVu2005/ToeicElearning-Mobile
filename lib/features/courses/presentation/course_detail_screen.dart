@@ -10,6 +10,9 @@ import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../auth/application/auth_controller.dart';
+import '../data/courses_repository.dart';
+import '../../payments/data/payments_repository.dart';
+import '../../results/data/results_repository.dart';
 
 class CourseDetailScreen extends ConsumerStatefulWidget {
   const CourseDetailScreen({super.key, required this.testId});
@@ -55,9 +58,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _error = null;
     });
     try {
-      _access = await ref
-          .read(authRepositoryProvider)
-          .examAccess(widget.testId);
+      _access = await ref.read(coursesRepositoryProvider).access(widget.testId);
     } catch (e) {
       _error = e;
     }
@@ -70,9 +71,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _commentsError = null;
     });
     try {
-      _comments = await ref
-          .read(authRepositoryProvider)
-          .examComments(widget.testId);
+      _comments = await ref.read(coursesRepositoryProvider).comments(widget.testId);
     } catch (e) {
       _commentsError = e;
     }
@@ -87,9 +86,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _historyError = null;
     });
     try {
-      _history = await ref
-          .read(authRepositoryProvider)
-          .history(testId: widget.testId);
+      _history = await ref.read(resultsRepositoryProvider).history(testId: widget.testId);
     } catch (e) {
       _historyError = e;
     }
@@ -454,9 +451,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       return;
     }
     try {
-      final checkout = await ref
-          .read(authRepositoryProvider)
-          .vipCheckout(widget.testId);
+      final checkout = await ref.read(paymentsRepositoryProvider).checkoutVip(widget.testId);
       final transactionReference = (checkout['transactionReference'] ?? '')
           .toString();
       final checkoutUrl = (checkout['checkoutUrl'] ?? '').toString();
@@ -546,9 +541,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     }
     setState(() => _posting = true);
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .addExamComment(widget.testId, content);
+      await ref.read(coursesRepositoryProvider).addComment(widget.testId, content);
       _commentController.clear();
       await _loadComments();
     } catch (e) {
@@ -662,9 +655,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       return;
     }
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .updateExamComment(comment['id'].toString(), content);
+      await ref.read(coursesRepositoryProvider).updateComment(comment['id'].toString(), content);
       setState(() => _editingId = null);
       await _loadComments();
     } catch (e) {
@@ -681,9 +672,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     );
     if (confirmed != true) return;
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .deleteExamComment(comment['id'].toString());
+      await ref.read(coursesRepositoryProvider).deleteComment(comment['id'].toString());
       await _loadComments();
     } catch (e) {
       if (mounted) AppFeedback.toast(context, e.toString());
