@@ -248,7 +248,7 @@ class _TeacherApplicationScreenState
                   ],
                   if (!_canApply) _processSteps(),
                   Image.asset(
-                    'assets/images/teacher_application.png',
+                    'assets/images/teacher_application/teacher_application.png',
                     height: 210,
                     fit: BoxFit.contain,
                   ),

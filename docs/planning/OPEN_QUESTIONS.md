@@ -34,3 +34,7 @@
    - Bản web chỉ có Light Editorial. Bản Mobile giữ duy nhất Light Editorial như web hay có cần bổ sung Dark Mode?
 6. **Địa chỉ & giờ hỗ trợ trang Liên hệ:**
    - Email `trananhvu314159@gmail.com` và số/Zalo `0359 906 510` đã được chép đúng từ screenshot web `17_lien_he.png`. Screenshot/tài liệu hiện có không hiển thị địa chỉ cơ sở hoặc khung giờ hỗ trợ cụ thể; cần bổ sung nếu muốn đưa hai thông tin này lên mobile.
+
+## 3. Thiếu hợp đồng dữ liệu cho Test Builder
+1. **Schema `CreateTestRequest` chưa được mô tả:** `API_CONTRACT.md` chỉ nêu tên DTO cho `POST/PUT /api/exam/create`, `/api/exam/update/{testID}` và các endpoint đề riêng lớp. Tài liệu chưa chỉ rõ cấu trúc `parts`, `contextQuestions`, `questions`, trường bắt buộc và định dạng liên kết media. Mobile chưa gửi payload tự suy đoán để tránh tạo đề sai cấu trúc hoặc làm hỏng dữ liệu; cần bổ sung schema request đầy đủ từ backend trước khi hoàn thành Test Builder 200 câu (F-033, F-042).
+2. **Thiếu API đọc bảng tin và thông tin chi tiết lớp:** hợp đồng hiện liệt kê `/api/classrooms/mine` nhưng không có endpoint GET riêng cho chi tiết lớp/thông báo. Mobile chưa thể tải lại các announcement cũ sau khi mở lại màn hình.

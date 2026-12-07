@@ -89,7 +89,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: Image.asset(
-                        'assets/images/courses_books.jpg',
+                        'assets/images/auth/courses_books.jpg',
                         height: constraints.maxHeight * .2,
                         fit: BoxFit.cover,
                         alignment: Alignment.center,

@@ -18,10 +18,10 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const _slides = [
-    ('assets/images/background_sach.jpg', 'English', 'is life'),
-    ('assets/images/bangtrang.jpg', 'Learn', 'with purpose'),
-    ('assets/images/cacChuCai.jpg', 'Practice', 'every day'),
-    ('assets/images/toeic_980_co_ban_tay.jpg', 'Reach', 'your next score'),
+    ('assets/images/home/background_sach.jpg', 'English', 'is life'),
+    ('assets/images/home/bangtrang.jpg', 'Learn', 'with purpose'),
+    ('assets/images/home/cacChuCai.jpg', 'Practice', 'every day'),
+    ('assets/images/home/toeic_980_co_ban_tay.jpg', 'Reach', 'your next score'),
   ];
   final _controller = PageController();
   Timer? _timer;
@@ -303,7 +303,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
           child: Image.asset(
-            'assets/images/lambai.jpg',
+            'assets/images/home/lambai.jpg',
             height: 190,
             width: double.infinity,
             fit: BoxFit.cover,

@@ -42,7 +42,7 @@ class ContactScreen extends StatelessWidget {
               height: 180,
               decoration: BoxDecoration(
                 image: const DecorationImage(
-                  image: AssetImage('assets/images/courses_library.jpg'),
+                  image: AssetImage('assets/images/courses/courses_library.jpg'),
                   fit: BoxFit.cover,
                 ),
                 border: Border.all(color: EditorialColors.line),
@@ -75,7 +75,7 @@ class ContactScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _ContactCard(
-              image: 'assets/images/contact_zalo.png',
+              image: 'assets/images/contact/contact_zalo.png',
               heading: 'ĐIỆN THOẠI / ZALO TRỰC TIẾP',
               value: '0359 906 510',
               detail: 'Khi bạn có vấn đề khẩn cấp cần xử lý, hãy liên hệ ngay với chúng tôi.',
@@ -85,7 +85,7 @@ class ContactScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _ContactCard(
-              image: 'assets/images/contact_email.png',
+              image: 'assets/images/contact/contact_email.png',
               heading: 'HỘP THƯ ĐIỆN TỬ',
               value: _email,
               detail: 'Tiếp nhận góp ý nội dung đề thi, đề xuất tính năng và trao đổi về hồ sơ giáo viên.',
@@ -122,7 +122,7 @@ class ContactScreen extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
               child: Image.asset(
-                'assets/images/contact_daihoccantho.jpg',
+                'assets/images/contact/contact_daihoccantho.jpg',
                 height: 180,
                 fit: BoxFit.cover,
               ),

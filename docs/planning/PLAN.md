@@ -3,7 +3,7 @@
 > Thực hiện tuần tự từng Phase. Không chuyển Phase tiếp theo khi tiêu chí hoàn thành (DoD) của Phase hiện tại chưa đạt.
 
 ## Phase 0: Khởi tạo dự án & Core Nền tảng
-- **Công việc:** Khởi tạo project Flutter, cấu hình `pubspec.yaml`, khai báo assets (`ForMobile/assets_src/`), tạo `Env` đọc `--dart-define`, cấu hình cleartext dev (`AndroidManifest` debug / `Info.plist`), thiết lập Editorial Theme (`Gelasio`, `Ubuntu Mono`, palette, `tabularFigures`), `DioClient` + Interceptor (`401` & `403-2009`), `SecureTokenStorage`, `GoRouter` shell (BottomNav 5 mục), và các widget dùng chung (`Toast`, `Modal`, `EmptyView`, `ErrorView`).
+- **Công việc:** Khởi tạo project Flutter, cấu hình `pubspec.yaml`, khai báo assets (`assets/images/`), tạo `Env` đọc `--dart-define`, cấu hình cleartext dev (`AndroidManifest` debug / `Info.plist`), thiết lập Editorial Theme (`Gelasio`, `Ubuntu Mono`, palette, `tabularFigures`), `DioClient` + Interceptor (`401` & `403-2009`), `SecureTokenStorage`, `GoRouter` shell (BottomNav 5 mục), và các widget dùng chung (`Toast`, `Modal`, `EmptyView`, `ErrorView`).
 - **Tiêu chí hoàn thành:** App build & chạy được trên Android Emulator/iOS Simulator; kết nối được tới backend local; theme Editorial hiển thị đúng font `Gelasio` & `Ubuntu Mono`.
 
 ## Phase 1: Xác thực, Hồ sơ cá nhân & Heartbeat
@@ -33,3 +33,4 @@
 ## Phase 7: Nhóm màn hình Admin, Embedded Test Studio & Nghiệm thu
 - **Công việc:** `AdminDashboardScreen` (KPI + biểu đồ `fl_chart` + Audit Events), `UserManagementScreen` (khóa/mở khóa), `PaymentManagementScreen` (lọc & modal đối soát), `TeacherApplicationsAdminScreen` (duyệt/từ chối có lý do), `TestManagementScreen` (danh sách, metadata/VIP, xuất bản/nháp/xóa, và Test Builder wizard theo Part cho Admin/Teacher).
 - **Tiêu chí hoàn thành:** Pass `flutter analyze` (0 errors); kiểm tra đủ 4 trạng thái Loading/Empty/Error/Success, touch target ≥ 48×48dp, bàn phím không che nút, Back Android không thoát nhầm phòng thi trên cả Android & iOS.
+

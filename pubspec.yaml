@@ -1,5 +1,5 @@
 name: toeicl_elearning_mobile
-description: "A new Flutter project."
+description: "TOEIC Learning mobile app for Android and iOS."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -36,7 +36,6 @@ dependencies:
   dio: ^5.8.0+1
   flutter_secure_storage: ^9.2.4
   google_fonts: ^6.2.1
-  lucide_icons_flutter: ^3.0.6
   intl: ^0.20.2
   google_sign_in: ^6.2.2
   image_picker: ^1.1.2
@@ -49,10 +48,9 @@ dependencies:
   speech_to_text: ^7.0.0
   record: ^6.0.0
   flutter_tts: ^4.2.2
+  file_picker: ^10.3.10
+  pdfrx: ^2.2.24
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
 
 dev_dependencies:
   flutter_test:
@@ -77,8 +75,13 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/images/
-    - assets/icons/
+    - assets/images/ai/
+    - assets/images/auth/
+    - assets/images/contact/
+    - assets/images/courses/
+    - assets/images/home/
+    - assets/images/notifications/
+    - assets/images/teacher_application/
     - .env
 
   # To add assets to your application, add an assets section, like this:

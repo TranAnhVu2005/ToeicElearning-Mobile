@@ -33,4 +33,5 @@
 - **Nền tảng đích:** Android + iOS (chung 1 codebase Flutter).
 - **Ngôn ngữ giao diện:** Tiếng Việt (giữ nguyên như web).
 - **Backend:** Dùng lại **100%** REST API của backend Spring Boot hiện có, không sửa đổi backend.
-- **Tùy chỉnh riêng cho mobile:** Không thay đổi nghiệp vụ; chỉ chuyển thể bố cục, điều hướng, trình phát audio/PDF, ghi âm micro và thanh toán PayOS sang trải nghiệm mobile bản địa (chi tiết tại `docs/MOBILE_ADAPTATION.md`).
+- **Tùy chỉnh riêng cho mobile:** Không thay đổi nghiệp vụ; chỉ chuyển thể bố cục, điều hướng, trình phát audio/PDF, ghi âm micro và thanh toán PayOS sang trải nghiệm mobile bản địa (chi tiết tại `docs/design/MOBILE_ADAPTATION.md`).
+

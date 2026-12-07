@@ -18,6 +18,8 @@ import '../../features/teachers/presentation/teacher_application_screen.dart';
 import '../../features/payments/presentation/payment_result_screen.dart';
 import '../lifecycle/heartbeat_observer.dart';
 import '../../features/auth/application/auth_controller.dart';
+import '../../features/classrooms/presentation/classrooms_screen.dart';
+import '../../features/admin/presentation/admin_screens.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -48,6 +50,7 @@ final appRouter = GoRouter(
         testId: state.pathParameters['testId']!,
         part: int.tryParse(state.uri.queryParameters['part'] ?? ''),
         sourceResultId: state.uri.queryParameters['sourceResultId'],
+        assignmentId: state.uri.queryParameters['assignmentId'],
       ),
     ),
     GoRoute(
@@ -80,19 +83,38 @@ final appRouter = GoRouter(
           GoRoute(
             path: route.path,
             pageBuilder: (context, state) => NoTransitionPage<void>(
-              child: route.path == '/'
-                  ? const HomeScreen()
-                  : route.path == '/profile'
-                  ? const ProfileScreen()
-                  : route.path == '/courses'
-                  ? const CoursesScreen()
-                  : route.path == '/notifications'
-                  ? const NotificationsScreen()
-                  : route.path == '/teacher/application'
-                  ? const TeacherApplicationScreen()
-                  : _PlaceholderScreen(title: route.label),
+              child: _buildTabScreen(route, state),
             ),
           ),
+        GoRoute(
+          path: '/classrooms/:classroomId',
+          builder: (context, state) => ClassroomDetailScreen(
+            classroomId: state.pathParameters['classroomId']!,
+            classroom: state.extra is Map
+                ? Map<String, dynamic>.from(state.extra as Map)
+                : null,
+          ),
+        ),
+        GoRoute(
+          path: '/admin/dashboard',
+          builder: (context, state) => const AdminDashboardScreen(),
+        ),
+        GoRoute(
+          path: '/admin/users',
+          builder: (context, state) => const AdminUsersScreen(),
+        ),
+        GoRoute(
+          path: '/admin/payments',
+          builder: (context, state) => const AdminPaymentsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/teacher-applications',
+          builder: (context, state) => const AdminTeacherApplicationsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/tests',
+          builder: (context, state) => const AdminTestsScreen(),
+        ),
         GoRoute(
           path: '/courses/:testId',
           builder: (context, state) =>
@@ -126,6 +148,18 @@ class _Tab {
   final String label;
   final IconData icon;
 }
+
+Widget _buildTabScreen(_Tab route, GoRouterState state) => switch (route.path) {
+  '/' => const HomeScreen(),
+  '/profile' => const ProfileScreen(),
+  '/courses' => const CoursesScreen(),
+  '/notifications' => const NotificationsScreen(),
+  '/teacher/application' => const TeacherApplicationScreen(),
+  '/classrooms' => ClassroomsScreen(
+    joinCode: state.uri.queryParameters['joinCode'],
+  ),
+  _ => throw StateError('No screen is registered for tab ${route.path}.'),
+};
 
 const _tabs = [
   _Tab('/', 'Trang chủ', Icons.home_outlined),
@@ -196,26 +230,3 @@ class _AppShell extends ConsumerWidget {
   }
 }
 
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Row(
-        children: [
-          Image.asset(
-            'assets/images/brand_logo.png',
-            width: 38,
-            height: 38,
-            errorBuilder: (_, _, _) => const Icon(Icons.menu_book),
-          ),
-          const SizedBox(width: 10),
-          Flexible(child: Text(title)),
-        ],
-      ),
-    ),
-    body: Center(child: Text(title)),
-  );
-}

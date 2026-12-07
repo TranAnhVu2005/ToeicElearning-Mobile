@@ -69,7 +69,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    'assets/images/courses_library.jpg',
+                    'assets/images/courses/courses_library.jpg',
                     fit: BoxFit.cover,
                   ),
                   ColoredBox(color: Colors.white.withValues(alpha: .58)),

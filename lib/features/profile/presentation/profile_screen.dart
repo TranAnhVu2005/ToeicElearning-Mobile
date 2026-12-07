@@ -117,6 +117,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             label: const Text('Đăng ký Giáo viên'),
                           ),
                         ),
+                      if (_tab == 0 && user['role'] == 'ROLE_ADMIN') ...[
+                        for (final item in const [
+                          ('Tổng quan quản trị', '/admin/dashboard'),
+                          ('Quản lý người dùng', '/admin/users'),
+                          ('Quản lý đề thi', '/admin/tests'),
+                          ('Giao dịch PayOS', '/admin/payments'),
+                          ('Hồ sơ Giáo viên', '/admin/teacher-applications'),
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: SizedBox(
+                              height: 48,
+                              child: OutlinedButton.icon(
+                                onPressed: () => context.push(item.$2),
+                                icon: const Icon(
+                                  Icons.admin_panel_settings_outlined,
+                                ),
+                                label: Text(item.$1),
+                              ),
+                            ),
+                          ),
+                      ],
                       if (_tab == 0 && user['role'] == 'ROLE_USER')
                         const SizedBox(height: 12),
                       if (_tab == 0) _ProfileForm(user: user),

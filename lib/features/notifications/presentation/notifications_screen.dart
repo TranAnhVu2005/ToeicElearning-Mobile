@@ -355,7 +355,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     const SizedBox(height: 36),
-                    Image.asset('assets/images/toby_sleeping.png', height: 130),
+                    Image.asset('assets/images/notifications/toby_sleeping.png', height: 130),
                     const SizedBox(height: 12),
                     Text(
                       _unreadOnly

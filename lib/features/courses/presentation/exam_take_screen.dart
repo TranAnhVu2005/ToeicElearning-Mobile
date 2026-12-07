@@ -20,10 +20,12 @@ class ExamTakeScreen extends ConsumerStatefulWidget {
     required this.testId,
     this.part,
     this.sourceResultId,
+    this.assignmentId,
   });
   final String testId;
   final int? part;
   final String? sourceResultId;
+  final String? assignmentId;
   @override
   ConsumerState<ExamTakeScreen> createState() => _ExamTakeScreenState();
 }
@@ -66,6 +68,7 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
         mode: widget.part == null ? 'FULL' : 'PRACTICE',
         partNumbers: widget.part == null ? null : [widget.part!],
         sourceResultId: widget.sourceResultId,
+        assignmentId: widget.assignmentId,
         durationLimitMinutes: widget.part == null ? 120 : null,
       );
       final rawExam = widget.part == null

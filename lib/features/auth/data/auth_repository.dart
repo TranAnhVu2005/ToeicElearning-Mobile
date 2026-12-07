@@ -8,6 +8,32 @@ class AuthRepository {
   final DioClient _client;
   final SecureTokenStorage _storage;
 
+  Future<dynamic> apiGet(String path, {Map<String, dynamic>? query}) async =>
+      (await _client.dio.get(path, queryParameters: query)).data;
+
+  Future<dynamic> apiPost(String path, {Object? data}) async =>
+      (await _client.dio.post(path, data: data)).data;
+
+  Future<dynamic> apiPut(String path, {Object? data}) async =>
+      (await _client.dio.put(path, data: data)).data;
+
+  Future<dynamic> apiPatch(String path, {Object? data}) async =>
+      (await _client.dio.patch(path, data: data)).data;
+
+  Future<dynamic> apiDelete(String path) async =>
+      (await _client.dio.delete(path)).data;
+
+  Future<List<int>> apiBytes(String path) async {
+    final response = await _client.dio.get<List<int>>(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return response.data ?? const [];
+  }
+
+  Future<dynamic> apiUpload(String path, Map<String, dynamic> fields) async =>
+      (await _client.dio.post(path, data: FormData.fromMap(fields))).data;
+
   Future<Map<String, dynamic>> login(String identifier, String password) =>
       _authenticate('/auth/login', {
         'identifier': identifier,
@@ -223,6 +249,7 @@ class AuthRepository {
     required String mode,
     List<int>? partNumbers,
     String? sourceResultId,
+    String? assignmentId,
     int? durationLimitMinutes,
   }) async => _data(
     (await _client.dio.post(
@@ -231,7 +258,7 @@ class AuthRepository {
         'testId': testId,
         'mode': mode,
         'partNumbers': partNumbers,
-        'assignmentId': null,
+        'assignmentId': assignmentId,
         'sourceResultId': sourceResultId,
         'restartActive': false,
         'durationLimitMinutes': durationLimitMinutes,

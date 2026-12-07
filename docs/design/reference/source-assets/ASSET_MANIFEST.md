@@ -1,12 +1,12 @@
 # ASSET_MANIFEST — Danh mục tài nguyên & Ánh xạ Icon Web → Flutter
 
-> Toàn bộ ảnh và icon nội bộ đã được copy từ `frontend/src/assets/img/` và `frontend/public/` sang `ForMobile/assets_src/` (tổng **36 file**). Không copy ảnh rác, không copy `.env`.
+> Toàn bộ ảnh và icon nội bộ đã được copy từ `frontend/src/assets/img/` và `frontend/public/` sang `docs/design/reference/source-assets/` (tổng **36 file**). Không copy ảnh rác, không copy `.env`.
 
 ---
 
-## 1. Danh sách ảnh & SVG nội bộ đã copy (`ForMobile/assets_src/images/` & `icons/`)
+## 1. Danh sách ảnh & SVG nội bộ đã copy (`assets/images/` & `icons/`)
 
-| Thư mục trong `assets_src/` | File | File nguồn gốc | Màn hình sử dụng | Nguồn / Giấy phép |
+| Thư mục trong `docs/design/reference/source-assets/` | File | File nguồn gốc | Màn hình sử dụng | Nguồn / Giấy phép |
 |---|---|---|---|---|
 | `icons/` | `logo1.png` | `frontend/public/logo1.png` | App Icon, Splash, AppBar Logo | Tài sản nội bộ dự án |
 | `icons/` | `favicon.png` | `frontend/public/favicon.png` | Favicon / Icon phụ | Tài sản nội bộ dự án |
@@ -34,7 +34,7 @@
 ## 2. Tài nguyên tải từ CDN
 | Tài nguyên | URL CDN (`frontend/index.html`) | Giấy phép | Cách dùng trên Flutter |
 |---|---|---|---|
-| **Gelasio** (400, 500, 600, 700 + Italic) | `https://fonts.googleapis.com/css2?family=Gelasio:...` | SIL Open Font License 1.1 (OFL) | Dùng gói `google_fonts` (`GoogleFonts.gelasioTextTheme`) hoặc tải `.ttf` vào `assets_src/fonts/` |
+| **Gelasio** (400, 500, 600, 700 + Italic) | `https://fonts.googleapis.com/css2?family=Gelasio:...` | SIL Open Font License 1.1 (OFL) | Dùng gói `google_fonts` (`GoogleFonts.gelasioTextTheme`) hoặc tải `.ttf` vào `assets/fonts/` |
 | **Ubuntu Mono** (400, 700) | `https://fonts.googleapis.com/css2?family=Ubuntu+Mono:wght@400;700` | Ubuntu Font Licence 1.0 | Dùng `GoogleFonts.ubuntuMono()` cho mã đơn, UUID, mã lớp |
 
 ---
@@ -49,3 +49,4 @@
 | **Học tập & Đề thi** | `BookOpen`, `GraduationCap`, `Layers`, `FileText`, `Clock`, `Clock3`, `Calendar`, `Flag`, `Highlighter`, `Award`, `Trophy`, `Flame`, `Check`, `CheckCircle2`, `CircleAlert`, `AlertCircle`, `AlertTriangle`, `CircleX`, `LoaderCircle` | `bookOpen`, `graduationCap`, `layers`, `fileText`, `clock`, `clock3`, `calendar`, `flag`, `highlighter`, `award`, `trophy`, `flame`, `check`, `circleCheck`, `circleAlert`, `alertCircle`, `triangleAlert`, `circleX`, `loaderCircle` | Courses, ExamTake, TestResult, Dictation, Streak |
 | **Audio & AI Nuna** | `Headphones`, `Play`, `Pause`, `Square`, `Repeat`, `SkipForward`, `Volume2`, `VolumeX`, `Mic`, `Sparkles`, `Lightbulb`, `Languages`, `Copy`, `Maximize2`, `Minimize2`, `MessageSquare`, `MessageSquareText`, `Send` | `headphones`, `play`, `pause`, `square`, `repeat`, `skipForward`, `volume2`, `volumeX`, `mic`, `sparkles`, `lightbulb`, `languages`, `copy`, `maximize2`, `minimize2`, `messageSquare`, `messageSquareText`, `send` | ExamTake, Dictation, AiAssistantWidget, CourseDetail |
 | **Lớp học, Thông báo, Admin & PayOS** | `Bell`, `Inbox`, `Pin`, `Plus`, `PlusCircle`, `Edit2`, `Trash2`, `Upload`, `UploadCloud`, `Save`, `Eye`, `Image`, `ZoomIn`, `Link2`, `CreditCard`, `Receipt`, `BadgeCheck`, `ClipboardCheck`, `ClipboardList`, `Activity`, `BarChart3`, `ArrowUpDown`, `MapPin` | `bell`, `inbox`, `pin`, `plus`, `circlePlus`, `pencil`, `trash2`, `upload`, `cloudUpload`, `save`, `eye`, `image`, `zoomIn`, `link2`, `creditCard`, `receipt`, `badgeCheck`, `clipboardCheck`, `clipboardList`, `activity`, `barChart3`, `arrowUpDown`, `mapPin` | Classrooms, Notifications, Payments, TeacherApp, Admin |
+

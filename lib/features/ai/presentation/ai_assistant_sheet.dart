@@ -395,7 +395,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'assets/images/anh_cho_ban_sung.jpg',
+              'assets/images/ai/anh_cho_ban_sung.jpg',
               fit: BoxFit.cover,
             ),
             ColoredBox(color: Colors.white.withValues(alpha: .92)),

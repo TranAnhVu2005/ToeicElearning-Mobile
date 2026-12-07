@@ -1,6 +1,6 @@
 # Danh sách ảnh chụp màn hình cần tự chụp (`390px`)
 
-Vì agent không có công cụ chụp trình duyệt tự động trên môi trường này, bạn hãy mở bản web trong Chrome DevTools chế độ **Mobile (`390 × 844`, iPhone 12/14)** và chụp các màn hình sau đặt vào `ForMobile/reference/screenshots/`:
+Vì agent không có công cụ chụp trình duyệt tự động trên môi trường này, bạn hãy mở bản web trong Chrome DevTools chế độ **Mobile (`390 × 844`, iPhone 12/14)** và chụp các màn hình sau đặt vào `docs/design/reference/screenshots/`:
 
 | # | Tên file khuyến nghị | URL / Trạng thái cần chụp |
 |---|---|---|
@@ -24,3 +24,4 @@ Vì agent không có công cụ chụp trình duyệt tự động trên môi tr
 | 18 | `18_admin_payments.png` | `/admin/payments` |
 | 19 | `19_admin_teacher_apps.png` | `/admin/teacher-applications` |
 | 20 | `20_contact.png` | `/contact` |
+
