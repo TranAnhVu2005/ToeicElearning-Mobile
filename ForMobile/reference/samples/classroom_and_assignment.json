@@ -1,0 +1,50 @@
+{
+  "get_classrooms_mine_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": [
+      {
+        "id": "60000000-0000-4000-8000-000000000001",
+        "className": "TOEIC 650+ K20",
+        "description": "Lớp luyện đề tăng tốc cuối tuần",
+        "joinCode": "AB12CD34",
+        "themeColor": "blue",
+        "bannerUrl": "preset:autumn",
+        "teacherName": "Giáo Viên Mẫu",
+        "memberStatus": "APPROVED",
+        "memberCount": 24,
+        "createdAt": "2026-11-10T09:00:00"
+      }
+    ],
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "get_classroom_materials_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": [
+      {
+        "id": "70000000-0000-4000-8000-000000000001",
+        "title": "Tổng hợp ngữ pháp Part 5",
+        "originalFileName": "Ngu-phap-Part-5.pdf",
+        "sizeBytes": 1245184,
+        "downloadable": true,
+        "createdAt": "2026-11-15T14:20:00"
+      }
+    ],
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "get_assignment_summary_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "eligibleCount": 24,
+      "submittedCount": 18,
+      "lateCount": 2,
+      "notSubmittedCount": 6,
+      "gradedCount": 15,
+      "averageScore": 695.0,
+      "averageScoreSubmissionCount": 15
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "post_vip_checkout_request": {
+    "testId": "10000000-0000-4000-8000-000000000002"
+  },
+  "post_vip_checkout_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "transactionReference": "80000000-0000-4000-8000-000000000001",
+      "payosOrderCode": "1796500001234",
+      "amount": 49000,
+      "status": "PENDING",
+      "checkoutUrl": "https://pay.payos.vn/web/demo-checkout-placeholder"
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "post_ai_chat_request": {
+    "message": "Giải thích giúp mình vì sao câu 15 chọn đáp án B",
+    "resultId": "50000000-0000-4000-8000-000000000001",
+    "questionNumber": 15,
+    "pageContext": "RESULT_REVIEW",
+    "history": []
+  },
+  "post_ai_chat_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "reply": "Chào bạn! Ở **câu 15**, đáp án **B** đúng vì đứng sau giới từ cần một danh từ...",
+      "resolvedQuestionNumber": 15,
+      "contextMode": "RESULT_REVIEW"
+    },
+    "timestamp": "2026-12-07T10:00:02"
+  },
+  "get_notifications_me_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "content": [
+        {
+          "id": "90000000-0000-4000-8000-000000000001",
+          "type": "ASSIGNMENT_CREATED",
+          "category": "ASSIGNMENT",
+          "title": "Bài tập mới: Đề luyện tuần 4",
+          "message": "Giáo viên vừa giao bài tập mới hạn nộp 10/12/2026 23:59.",
+          "targetUrl": "/classrooms",
+          "isRead": false,
+          "createdAt": "2026-12-07T09:00:00"
+        }
+      ],
+      "pageNumber": 1,
+      "pageSize": 15,
+      "totalElements": 1,
+      "totalPages": 1,
+      "isFirst": true,
+      "isLast": true
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  }
+}

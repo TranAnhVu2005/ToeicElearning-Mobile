@@ -1,0 +1,46 @@
+{
+  "post_auth_login_request": {
+    "identifier": "student.demo@example.com",
+    "userPassword": "********"
+  },
+  "post_auth_login_response": {
+    "code": 1000,
+    "message": "Đăng nhập thành công",
+    "data": {
+      "accessToken": "<jwt-bearer-token-placeholder>",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "userName": "Học Viên Mẫu",
+      "userEmail": "student.demo@example.com",
+      "userNumberphone": "0900000001",
+      "userAvatar": null,
+      "role": "ROLE_USER"
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "get_user_me_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "userName": "Học Viên Mẫu",
+      "userEmail": "student.demo@example.com",
+      "userNumberphone": "0900000001",
+      "userAvatar": null,
+      "role": "ROLE_USER",
+      "authProvider": "LOCAL",
+      "hasLocalPassword": true,
+      "canSetLocalPassword": false,
+      "currentStreak": 5,
+      "highestStreak": 12,
+      "totalScore": 785,
+      "lastActiveDate": "2026-12-07"
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "error_user_account_locked_403": {
+    "code": 2009,
+    "message": "Tài khoản của bạn đã bị khóa, vui lòng liên hệ quản trị viên",
+    "data": null,
+    "timestamp": "2026-12-07T10:01:00"
+  }
+}

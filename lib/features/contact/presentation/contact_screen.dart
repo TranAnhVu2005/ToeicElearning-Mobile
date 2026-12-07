@@ -1,0 +1,283 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../../core/theme/editorial_colors.dart';
+
+class ContactScreen extends StatelessWidget {
+  const ContactScreen({super.key});
+
+  static const _phone = '0359906510';
+  static const _email = 'trananhvu314159@gmail.com';
+
+  Future<void> _copy(BuildContext context, String value) async {
+    await Clipboard.setData(ClipboardData(text: value));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Đã sao chép.')));
+    }
+  }
+
+  Future<void> _open(BuildContext context, Uri uri) async {
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở ứng dụng tương ứng.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Liên hệ')),
+    body: SafeArea(
+      child: RefreshIndicator(
+        onRefresh: () async {},
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            Container(
+              height: 180,
+              decoration: BoxDecoration(
+                image: const DecorationImage(
+                  image: AssetImage('assets/images/courses_library.jpg'),
+                  fit: BoxFit.cover,
+                ),
+                border: Border.all(color: EditorialColors.line),
+              ),
+              child: ColoredBox(
+                color: Colors.white.withValues(alpha: .62),
+                child: const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Liên hệ',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                          color: EditorialColors.primary,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Tiếp nhận phản hồi về nội dung đề thi, hỗ trợ kỹ thuật khi gặp sự cố trong xử lý giao dịch, hồ sơ giáo viên.',
+                        style: TextStyle(color: EditorialColors.text),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _ContactCard(
+              image: 'assets/images/contact_zalo.png',
+              heading: 'ĐIỆN THOẠI / ZALO TRỰC TIẾP',
+              value: '0359 906 510',
+              detail: 'Khi bạn có vấn đề khẩn cấp cần xử lý, hãy liên hệ ngay với chúng tôi.',
+              actionLabel: 'Gọi ngay 0359 906 510',
+              onTap: () => _open(context, Uri(scheme: 'tel', path: _phone)),
+              onCopy: () => _copy(context, _phone),
+            ),
+            const SizedBox(height: 12),
+            _ContactCard(
+              image: 'assets/images/contact_email.png',
+              heading: 'HỘP THƯ ĐIỆN TỬ',
+              value: _email,
+              detail: 'Tiếp nhận góp ý nội dung đề thi, đề xuất tính năng và trao đổi về hồ sơ giáo viên.',
+              actionLabel: 'Gửi email hỗ trợ',
+              onTap: () => _open(context, Uri(scheme: 'mailto', path: _email)),
+              onCopy: () => _copy(context, _email),
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'MÔ TẢ CHÍNH XÁC YÊU CẦU HỖ TRỢ KHI LIÊN HỆ',
+              style: TextStyle(
+                color: EditorialColors.accent,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+            const Divider(height: 20),
+            const _SupportItem(
+              number: '01',
+              title: 'Báo lỗi audio, hình ảnh hoặc đáp án câu hỏi',
+              detail: 'Vui lòng ghi rõ tên đề thi, phần và số câu.',
+            ),
+            const _SupportItem(
+              number: '02',
+              title: 'Hỗ trợ tài khoản, lớp học và giao dịch PayOS',
+              detail: 'Cung cấp email đăng nhập hoặc mã đơn hàng PayOS một cách chính xác.',
+            ),
+            const _SupportItem(
+              number: '03',
+              title: 'Góp ý trải nghiệm phòng thi & tính năng mới',
+              detail: 'Mọi đóng góp về giao diện làm bài, tốc độ phát audio hoặc tính năng ôn tập đều được ghi nhận.',
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: Image.asset(
+                'assets/images/contact_daihoccantho.jpg',
+                height: 180,
+                fit: BoxFit.cover,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({
+    required this.image,
+    required this.heading,
+    required this.value,
+    required this.detail,
+    required this.actionLabel,
+    required this.onTap,
+    required this.onCopy,
+  });
+  final String image;
+  final String heading;
+  final String value;
+  final String detail;
+  final String actionLabel;
+  final VoidCallback onTap;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    elevation: 0,
+    color: EditorialColors.surface,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(3),
+      side: const BorderSide(color: EditorialColors.line),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: EditorialColors.lineLight),
+                ),
+                child: Image.asset(image, fit: BoxFit.contain),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  heading,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: EditorialColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 24),
+          SelectableText(
+            value,
+            style: const TextStyle(
+              fontSize: 20,
+              color: EditorialColors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            detail,
+            style: const TextStyle(color: EditorialColors.muted, height: 1.45),
+          ),
+          const Divider(height: 24),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              SizedBox(
+                height: 48,
+                child: TextButton.icon(
+                  onPressed: onTap,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: Text(actionLabel),
+                ),
+              ),
+              SizedBox(
+                height: 48,
+                child: IconButton(
+                  tooltip: 'Sao chép',
+                  onPressed: onCopy,
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+              ),
+              if (heading.contains('ZALO'))
+                SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: () => launchUrl(
+                      Uri.parse('https://zalo.me/${ContactScreen._phone}'),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Mở Zalo'),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _SupportItem extends StatelessWidget {
+  const _SupportItem({
+    required this.number,
+    required this.title,
+    required this.detail,
+  });
+  final String number;
+  final String title;
+  final String detail;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          number,
+          style: const TextStyle(color: EditorialColors.muted, fontSize: 12),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text(
+                detail,
+                style: const TextStyle(color: EditorialColors.muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

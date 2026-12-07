@@ -1,0 +1,72 @@
+{
+  "get_exam_list_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "content": [
+        {
+          "id": "10000000-0000-4000-8000-000000000001",
+          "titleTest": "ETS TOEIC 2026 - TEST 01",
+          "description": "Bộ đề luyện tập chuẩn 200 câu Listening & Reading",
+          "coverImageUrl": null,
+          "status": "PUBLISHED",
+          "isVip": false,
+          "vipPriceVnd": null,
+          "durationMinutes": 120,
+          "totalQuestions": 200,
+          "createdAt": "2026-11-01T08:00:00"
+        },
+        {
+          "id": "10000000-0000-4000-8000-000000000002",
+          "titleTest": "YBM TOEIC 2026 - TEST 01",
+          "description": "Đề VIP nâng cao kỹ năng nghe đọc",
+          "coverImageUrl": null,
+          "status": "PUBLISHED",
+          "isVip": true,
+          "vipPriceVnd": 49000,
+          "durationMinutes": 120,
+          "totalQuestions": 200,
+          "createdAt": "2026-11-02T08:00:00"
+        }
+      ],
+      "pageNumber": 1,
+      "pageSize": 10,
+      "totalElements": 20,
+      "totalPages": 2,
+      "isFirst": true,
+      "isLast": false
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "get_exam_access_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "testId": "10000000-0000-4000-8000-000000000002",
+      "titleTest": "YBM TOEIC 2026 - TEST 01",
+      "status": "PUBLISHED",
+      "isVip": true,
+      "vipPriceVnd": 49000,
+      "hasAccess": false,
+      "classroomId": null
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "get_exam_comments_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": [
+      {
+        "id": "20000000-0000-4000-8000-000000000001",
+        "content": "Part 7 đoạn cuối khá hay, nên căn giờ kỹ.",
+        "authorId": "00000000-0000-4000-8000-000000000001",
+        "authorName": "Học Viên Mẫu",
+        "authorAvatar": null,
+        "authorRole": "ROLE_USER",
+        "createdAt": "2026-12-06T20:15:00",
+        "updatedAt": "2026-12-06T20:15:00"
+      }
+    ],
+    "timestamp": "2026-12-07T10:00:00"
+  }
+}

@@ -1,0 +1,13 @@
+{
+    "java.import.gradle.enabled": false,
+    "java.import.maven.enabled": false,
+    "java.import.exclusions": [
+        "**/android/**",
+        "**/build/**",
+        "**/.gradle/**"
+    ],
+    "java.autobuild.enabled": false,
+    "java.completion.enabled": false,
+    "gradle.autoDetect": "off",
+    "gradle.nestedProjects": false
+}

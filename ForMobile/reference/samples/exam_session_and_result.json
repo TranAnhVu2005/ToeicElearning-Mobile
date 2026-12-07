@@ -1,0 +1,58 @@
+{
+  "post_exam_sessions_request": {
+    "testId": "10000000-0000-4000-8000-000000000001",
+    "mode": "FULL",
+    "partNumbers": null,
+    "assignmentId": null,
+    "sourceResultId": null,
+    "restartActive": false,
+    "durationLimitMinutes": 120
+  },
+  "post_exam_sessions_response": {
+    "code": 1000,
+    "message": "Thành công",
+    "data": {
+      "sessionId": "30000000-0000-4000-8000-000000000001",
+      "status": "ACTIVE",
+      "resumed": true,
+      "startedAt": "2026-12-07T09:30:00",
+      "expiresAt": "2026-12-07T11:32:00",
+      "serverNow": "2026-12-07T10:00:00",
+      "remainingSeconds": 5400,
+      "elapsedSeconds": 1800,
+      "savedAnswers": [
+        { "questionId": "40000000-0000-4000-8000-000000000001", "selectedAnswer": "A" }
+      ]
+    },
+    "timestamp": "2026-12-07T10:00:00"
+  },
+  "patch_exam_session_answers_request": {
+    "answers": [
+      { "questionId": "40000000-0000-4000-8000-000000000001", "selectedAnswer": "A" },
+      { "questionId": "40000000-0000-4000-8000-000000000002", "selectedAnswer": "C" }
+    ]
+  },
+  "post_exam_submit_request": {
+    "sessionId": "30000000-0000-4000-8000-000000000001",
+    "submissionKey": "550e8400-e29b-41d4-a716-446655440000",
+    "testId": "10000000-0000-4000-8000-000000000001",
+    "answers": [
+      { "questionId": "40000000-0000-4000-8000-000000000001", "selectedAnswer": "A" }
+    ]
+  },
+  "post_exam_submit_response": {
+    "code": 1000,
+    "message": "Nộp bài thành công",
+    "data": {
+      "resultId": "50000000-0000-4000-8000-000000000001",
+      "score": 785,
+      "scoreType": "ESTIMATED_SCALED",
+      "listeningScore": 410,
+      "readingScore": 375,
+      "correctCount": 152,
+      "totalQuestions": 200,
+      "totalTime": 6420
+    },
+    "timestamp": "2026-12-07T11:17:00"
+  }
+}
