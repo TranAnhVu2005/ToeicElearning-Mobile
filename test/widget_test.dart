@@ -9,14 +9,16 @@ void main() {
     dotenv.testLoad(fileInput: 'API_BASE_URL=http://10.0.2.2:8080/api');
   });
 
-  testWidgets('TOEIC Learning opens with bottom navigation', (tester) async {
+  testWidgets('TOEIC Learning opens with 4-tab mobile navigation', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ToeicLearningApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Trang chủ'), findsWidgets);
     expect(find.text('Đề thi'), findsOneWidget);
     expect(find.text('Lớp học'), findsOneWidget);
     expect(find.text('Thông báo'), findsOneWidget);
     expect(find.text('Cá nhân'), findsOneWidget);
+    expect(find.text('Trang chủ'), findsNothing);
   });
 }

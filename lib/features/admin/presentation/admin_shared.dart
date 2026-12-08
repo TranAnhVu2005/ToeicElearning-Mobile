@@ -8,6 +8,7 @@ import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/utils/role_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
+import '../../../core/widgets/editorial_brand_app_bar.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
@@ -70,13 +71,17 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
 
   @override
   Widget build(BuildContext context) {
-    final admin = RoleUtils.isAdmin(
-      ref.watch(authControllerProvider).valueOrNull,
-    );
+    final user = ref.watch(authControllerProvider).valueOrNull;
+    final admin = RoleUtils.isAdmin(user);
+    final streak = user == null
+        ? null
+        : (user['currentStreak'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
+      appBar: EditorialBrandAppBar(
+        title: title,
+        streakDays: streak,
+        onStreakTap: () => context.go('/profile'),
         actions: [
           IconButton(
             onPressed: load,

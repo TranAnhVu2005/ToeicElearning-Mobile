@@ -89,23 +89,23 @@ bool? _parseIsVip(String? raw) {
 /// Bộ định tuyến trung tâm của ứng dụng (`GoRouter`), tách biệt các màn hình toàn màn hình
 /// (phòng thi, kết quả, nghe chép chính tả, trình soạn đề, thanh toán) khỏi `ShellRoute` có BottomNav và Nuna FAB.
 final appRouter = GoRouter(
-  initialLocation: '/',
+  initialLocation: '/courses',
   refreshListenable: routerAuthState,
   redirect: (context, state) {
     final path = state.uri.path;
-    if (path == '/practice') {
-      return '/courses';
+    final user = routerAuthState.user;
+    if (path == '/' || path == '/practice') {
+      return RoleUtils.isAdmin(user) ? '/admin/dashboard' : '/courses';
     }
     if (routerAuthState.isLoading) {
       return null;
     }
-    final user = routerAuthState.user;
     if (_requiresAuth(path) && user == null) {
       final from = Uri.encodeComponent(state.uri.toString());
       return '/login?from=$from';
     }
     if (path.startsWith('/admin') && !RoleUtils.isAdmin(user)) {
-      return '/';
+      return '/courses';
     }
     if (path == '/teacher/application') {
       if (RoleUtils.isAdmin(user)) return '/admin/teacher-applications';
@@ -306,6 +306,10 @@ final appRouter = GoRouter(
                 NoTransitionPage<void>(child: _buildTabScreen(route, state)),
           ),
         GoRoute(
+          path: '/intro',
+          builder: (context, state) => const HomeScreen(),
+        ),
+        GoRoute(
           path: '/classrooms/:classroomId',
           builder: (context, state) => ClassroomDetailScreen(
             classroomId: state.pathParameters['classroomId']!,
@@ -355,14 +359,14 @@ final appRouter = GoRouter(
 );
 
 class _Tab {
-  const _Tab(this.path, this.label, this.icon);
+  const _Tab(this.path, this.label, this.icon, this.selectedIcon);
   final String path;
   final String label;
   final IconData icon;
+  final IconData selectedIcon;
 }
 
 Widget _buildTabScreen(_Tab route, GoRouterState state) => switch (route.path) {
-  '/' => const HomeScreen(),
   '/profile' => ProfileScreen(initialTab: state.uri.queryParameters['tab']),
   '/courses' => CoursesScreen(
     initialCategory: state.uri.queryParameters['category'],
@@ -376,31 +380,50 @@ Widget _buildTabScreen(_Tab route, GoRouterState state) => switch (route.path) {
 };
 
 const _tabs = [
-  _Tab('/', 'Trang chủ', Icons.home_outlined),
-  _Tab('/courses', 'Đề thi', Icons.menu_book_outlined),
-  _Tab('/classrooms', 'Lớp học', Icons.groups_outlined),
-  _Tab('/notifications', 'Thông báo', Icons.notifications_none),
-  _Tab('/profile', 'Cá nhân', Icons.person_outline),
+  _Tab('/courses', 'Đề thi', Icons.menu_book_outlined, Icons.menu_book),
+  _Tab('/classrooms', 'Lớp học', Icons.groups_outlined, Icons.groups),
+  _Tab(
+    '/notifications',
+    'Thông báo',
+    Icons.notifications_outlined,
+    Icons.notifications,
+  ),
+  _Tab('/profile', 'Cá nhân', Icons.person_outline, Icons.person),
 ];
 
 List<_Tab> _tabsForUser(Map<String, dynamic>? user) {
   final isAdmin = RoleUtils.isAdmin(user);
   return [
-    const _Tab('/', 'Trang chủ', Icons.home_outlined),
-    const _Tab('/courses', 'Đề thi', Icons.menu_book_outlined),
+    const _Tab(
+      '/courses',
+      'Đề thi',
+      Icons.menu_book_outlined,
+      Icons.menu_book,
+    ),
     isAdmin
         ? const _Tab(
             '/admin/dashboard',
             'Quản trị',
             Icons.admin_panel_settings_outlined,
+            Icons.admin_panel_settings,
           )
-        : const _Tab('/classrooms', 'Lớp học', Icons.groups_outlined),
-    const _Tab('/notifications', 'Thông báo', Icons.notifications_none),
-    const _Tab('/profile', 'Cá nhân', Icons.person_outline),
+        : const _Tab(
+            '/classrooms',
+            'Lớp học',
+            Icons.groups_outlined,
+            Icons.groups,
+          ),
+    const _Tab(
+      '/notifications',
+      'Thông báo',
+      Icons.notifications_outlined,
+      Icons.notifications,
+    ),
+    const _Tab('/profile', 'Cá nhân', Icons.person_outline, Icons.person),
   ];
 }
 
-/// Khung điều hướng chính 5 tab (tự động đổi tab Lớp học thành Quản trị cho `ROLE_ADMIN`)
+/// Khung điều hướng chính 4 tab chuẩn mobile (tự động đổi tab Lớp học thành Quản trị cho `ROLE_ADMIN`)
 /// kèm nút mở Trợ lý AI Nuna và Heartbeat 60s.
 class _AppShell extends ConsumerWidget {
   const _AppShell({required this.currentPath, required this.child});
@@ -408,14 +431,13 @@ class _AppShell extends ConsumerWidget {
   final Widget child;
 
   int _resolveSelectedIndex(String path, bool isAdmin) {
-    if (path.startsWith('/courses')) return 1;
-    if (isAdmin && path.startsWith('/admin')) return 2;
-    if (!isAdmin && path.startsWith('/classrooms')) return 2;
-    if (path.startsWith('/notifications')) return 3;
+    if (isAdmin && path.startsWith('/admin')) return 1;
+    if (!isAdmin && path.startsWith('/classrooms')) return 1;
+    if (path.startsWith('/notifications')) return 2;
     if (path.startsWith('/profile') ||
         path.startsWith('/teacher') ||
         path.startsWith('/admin')) {
-      return 4;
+      return 3;
     }
     return 0;
   }
@@ -448,23 +470,40 @@ class _AppShell extends ConsumerWidget {
             ),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: selected,
-          backgroundColor: EditorialColors.navBg,
-          onDestinationSelected: (index) => context.go(tabs[index].path),
-          destinations: [
-            for (final tab in tabs)
-              NavigationDestination(
-                icon: tab.path == '/notifications'
-                    ? Badge(
-                        isLabelVisible: unreadCount > 0,
-                        label: Text('$unreadCount'),
-                        child: Icon(tab.icon),
-                      )
-                    : Icon(tab.icon),
-                label: tab.label,
-              ),
-          ],
+        bottomNavigationBar: DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: EditorialColors.lineLight)),
+          ),
+          child: NavigationBar(
+            height: 68,
+            selectedIndex: selected,
+            backgroundColor: EditorialColors.navBg,
+            indicatorColor: EditorialColors.accentSoft,
+            onDestinationSelected: (index) => context.go(tabs[index].path),
+            destinations: [
+              for (final tab in tabs)
+                NavigationDestination(
+                  icon: tab.path == '/notifications'
+                      ? Badge(
+                          isLabelVisible: unreadCount > 0,
+                          label: Text('$unreadCount'),
+                          child: Icon(tab.icon),
+                        )
+                      : Icon(tab.icon),
+                  selectedIcon: tab.path == '/notifications'
+                      ? Badge(
+                          isLabelVisible: unreadCount > 0,
+                          label: Text('$unreadCount'),
+                          child: Icon(
+                            tab.selectedIcon,
+                            color: EditorialColors.accent,
+                          ),
+                        )
+                      : Icon(tab.selectedIcon, color: EditorialColors.accent),
+                  label: tab.label,
+                ),
+            ],
+          ),
         ),
       ),
     );

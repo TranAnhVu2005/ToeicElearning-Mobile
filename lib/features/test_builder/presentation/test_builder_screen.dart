@@ -45,9 +45,6 @@ class _TestBuilderScreenState extends ConsumerState<TestBuilderScreen> {
 
   String get _draftKey =>
       'test_builder_${widget.classroomId ?? 'admin'}_${widget.testId ?? 'new'}';
-  String get _base => widget.classroomId == null
-      ? '/exam'
-      : '/exam/classrooms/${widget.classroomId}/tests';
 
   static const _partDefaultStart = <int, int>{
     1: 1,
@@ -1159,7 +1156,6 @@ class _ClassroomTestsScreenState extends ConsumerState<ClassroomTestsScreen> {
   List<Map<String, dynamic>> _tests = [];
   bool _loading = true;
   Object? _error;
-  String get _path => '/exam/classrooms/${widget.classroomId}/tests';
 
   @override
   void initState() {

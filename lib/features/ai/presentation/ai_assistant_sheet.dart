@@ -18,6 +18,7 @@ import '../../../core/utils/error_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/ai_repository.dart';
+import 'widgets/nuna_widgets.dart';
 
 export 'widgets/nuna_widgets.dart';
 

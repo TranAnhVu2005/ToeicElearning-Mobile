@@ -7,6 +7,7 @@ import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/utils/error_utils.dart';
 import '../../../../core/utils/role_utils.dart';
 import '../../../../core/widgets/app_feedback.dart';
+import '../../../../core/widgets/editorial_brand_app_bar.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../auth/application/auth_controller.dart';
@@ -201,10 +202,17 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
     final isAdmin = RoleUtils.isAdmin(user);
     final isTeacher = RoleUtils.isTeacher(user);
     final isStudent = RoleUtils.extractRole(user) == 'ROLE_USER';
+    final streak = user == null
+        ? null
+        : (user['currentStreak'] as num?)?.toInt() ?? 0;
 
     if (isAdmin) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Lớp học')),
+        appBar: EditorialBrandAppBar(
+          title: 'Lớp học',
+          streakDays: streak,
+          onStreakTap: () => context.go('/profile'),
+        ),
         body: SafeArea(
           child: Center(
             child: Padding(
@@ -234,8 +242,10 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lớp học'),
+      appBar: EditorialBrandAppBar(
+        title: 'Lớp học',
+        streakDays: streak,
+        onStreakTap: () => context.go('/profile'),
         actions: [
           if (isTeacher)
             Padding(

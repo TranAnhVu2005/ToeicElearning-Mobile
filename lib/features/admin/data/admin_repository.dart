@@ -126,11 +126,11 @@ class AdminRepository {
   }) => _api.get(
     '/admin/payments',
     query: {
-      if (status != null) 'status': status,
-      if (productType != null) 'productType': productType,
+      'status': ?status,
+      'productType': ?productType,
       if (keyword != null && keyword.isNotEmpty) 'keyword': keyword,
-      if (from != null) 'from': from,
-      if (to != null) 'to': to,
+      'from': ?from,
+      'to': ?to,
       'page': page,
       'size': size,
     },
@@ -148,7 +148,7 @@ class AdminRepository {
   }) => _api.get(
     '/admin/teacher-applications',
     query: {
-      if (status != null) 'status': status,
+      'status': ?status,
       'page': page,
       'size': size,
     },

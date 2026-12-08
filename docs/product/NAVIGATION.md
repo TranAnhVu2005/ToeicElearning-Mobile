@@ -6,21 +6,21 @@
 
 | # | Web Path | Màn hình Web (`frontend/src/pages/`) | Quyền truy cập (Web) | Query Params / Deep Link | Đề xuất Route Flutter (`go_router`) |
 |---|---|---|---|---|---|
-| 1 | `/` | `HomePage.jsx` | Public | — | `/` (Tab 1: Trang chủ) |
+| 1 | `/` | `HomePage.jsx` | Public | — | Redirect → `/courses` (`/intro` giữ màn hình giới thiệu nếu cần) |
 | 2 | `/contact` | `ContactPage.jsx` | Public | — | `/contact` |
 | 3 | `/practice` | `<Navigate to="/courses" replace />` | Public (Redirect) | — | Redirect → `/courses` |
-| 4 | `/courses` | `CoursesPage.jsx` | Public | `?category=ALL\|FULL\|LISTENING\|READING&isVip=true\|false` | `/courses` (Tab 2: Đề thi) |
+| 4 | `/courses` | `CoursesPage.jsx` | Public | `?category=ALL\|FULL\|LISTENING\|READING&isVip=true\|false` | `/courses` (Tab 1: Đề thi — màn hình khởi động) |
 | 5 | `/courses/:testId` | `CourseDetailPage.jsx` | Public (nội dung theo quyền) | — | `/courses/:testId` |
 | 6 | `/courses/:testId/take` | `ExamTakePage.jsx` | Authenticated | `?mode=full\|part\|retry&parts=1,2&timer=...&assignmentId=...&sourceResultId=...` | `/courses/:testId/take` (Full-screen, ẩn BottomNav & Nuna) |
 | 7 | `/courses/:testId/dictation` | `DictationTakePage.jsx` | Web: không bọc `ProtectedRoute` *(xem `OPEN_QUESTIONS.md` #1)*; API bắt buộc Authenticated | `?part=all\|1..4&speed=1` | `/courses/:testId/dictation` (**Khuyến nghị yêu cầu Auth**) |
 | 8 | `/results/:resultId` | `TestResultPage.jsx` | Authenticated | `?assignmentView=true` (khi GV xem bài HV) | `/results/:resultId` |
-| 9 | `/classrooms` | `ClassroomsPage.jsx` | Authenticated | `?joinCode=...` (từ email mời lớp) | `/classrooms` (Tab 3: Lớp học) |
-| 10 | `/notifications` | `NotificationsPage.jsx` | Authenticated | — | `/notifications` (Tab 4: Thông báo) |
+| 9 | `/classrooms` | `ClassroomsPage.jsx` | Authenticated | `?joinCode=...` (từ email mời lớp) | `/classrooms` (Tab 2: Lớp học) |
+| 10 | `/notifications` | `NotificationsPage.jsx` | Authenticated | — | `/notifications` (Tab 3: Thông báo) |
 | 11 | `/teacher/application` | `TeacherApplicationPage.jsx` | Authenticated | — | `/teacher/application` |
 | 12 | `/payment/result` | `PaymentResultPage.jsx` | Authenticated | `?txnRef=...` / `?orderCode=...` / `?status=...` | `/payment/result` (hỗ trợ Deep Link callback) |
 | 13 | `/login` | `LoginPage.jsx` | Public | `?locked=true` | `/login` |
 | 14 | `/register` | `RegisterPage.jsx` | Public | — | `/register` |
-| 15 | `/profile` | `ProfilePage.jsx` | Authenticated | `?tab=profile\|security\|history\|payments` | `/profile` (Tab 5: Cá nhân) |
+| 15 | `/profile` | `ProfilePage.jsx` | Authenticated | `?tab=profile\|security\|history\|payments` | `/profile` (Tab 4: Cá nhân) |
 | 16 | `/admin/dashboard` | `admin/AdminDashboardPage.jsx` | `ROLE_ADMIN` | — | `/admin/dashboard` |
 | 17 | `/admin/teacher-applications` | `admin/TeacherApplicationsPage.jsx` | `ROLE_ADMIN` | — | `/admin/teacher-applications` |
 | 18 | `/admin/users` | `admin/UserManagementPage.jsx` | `ROLE_ADMIN` | — | `/admin/users` |
@@ -32,16 +32,15 @@
 
 ---
 
-## 2. Sơ đồ điều hướng trên Mobile (Bottom Navigation 5 mục + Sub-routes)
+## 2. Sơ đồ điều hướng trên Mobile (Bottom Navigation 4 mục + Sub-routes)
 
 ```text
-Bottom Navigation Bar (hiển thị trên các màn hình chính, tùy biến Tab 3 theo vai trò)
-├── Tab 1: Trang chủ        (/)              -> Hero, Lộ trình, Đề nổi bật, Bảng 7 Parts
-├── Tab 2: Đề thi           (/courses)       -> Danh mục đề -> Chi tiết đề -> [Full-screen: Phòng thi / Dictation] -> Kết quả
-├── Tab 3: Lớp học          (/classrooms)    -> [Khách / ROLE_USER / ROLE_TEACHER] Danh sách lớp -> Chi tiết lớp (4 tab)
+Bottom Navigation Bar (hiển thị trên các màn hình chính, tùy biến Tab 2 theo vai trò)
+├── Tab 1: Đề thi           (/courses)       -> Danh mục đề (khởi động) -> Chi tiết đề -> [Full-screen: Phòng thi / Dictation] -> Kết quả
+├── Tab 2: Lớp học          (/classrooms)    -> [Khách / ROLE_USER / ROLE_TEACHER] Danh sách lớp -> Chi tiết lớp (4 tab)
 │   hoặc Quản trị           (/admin/dashboard)-> [ROLE_ADMIN] Tổng quan, Người dùng, Đề thi, PayOS, Hồ sơ GV
-├── Tab 4: Thông báo        (/notifications) -> Hộp thư thông báo (badge số chưa đọc) -> Deep link tới kết quả/lớp/đề
-└── Tab 5: Cá nhân          (/profile)       -> Hồ sơ, Bảo mật, Lịch sử thi, Lịch sử thanh toán, Streak
+├── Tab 3: Thông báo        (/notifications) -> Hộp thư thông báo (badge số chưa đọc) -> Deep link tới kết quả/lớp/đề
+└── Tab 4: Cá nhân          (/profile)       -> Hồ sơ, Bảo mật, Lịch sử thi, Lịch sử thanh toán, Streak
                                                 ├── Đăng ký Giáo viên (/teacher/application) [chỉ ROLE_USER]
                                                 ├── Lớp học của tôi (/classrooms)            [chỉ ROLE_TEACHER]
                                                 ├── Quản trị Admin (/admin/*)                [chỉ ROLE_ADMIN]
