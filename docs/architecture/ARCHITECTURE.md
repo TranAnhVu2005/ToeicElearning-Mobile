@@ -7,7 +7,7 @@ lib/
 ├── app.dart                    # Composition root: theme, router, provider scope
 ├── router/                     # Khai báo routes và nối các feature screen
 ├── core/                       # Chỉ chứa nền tảng dùng chung, không chứa nghiệp vụ feature
-│   ├── config/ network/ providers/ storage/ lifecycle/ theme/ utils/ widgets/
+│   ├── config/ constants/ network/ providers/ storage/ lifecycle/ theme/ utils/ widgets/
 └── features/
     ├── admin/                  # Dashboard và các màn hình quản trị
     ├── ai/                     # Trợ lý Nuna, voice, TTS
@@ -26,7 +26,7 @@ lib/
     └── test_builder/           # Trình soạn thảo đề thi 200 câu cho Admin & Giáo viên
 ```
 
-Mỗi feature sở hữu `presentation/` và `data/` khi có UI và truy cập dữ liệu (một số feature có `application/` cho Riverpod Notifier như `auth/` và `notifications/`). `core/network/ApiClient` chỉ cung cấp thao tác HTTP chung; các endpoint nghiệp vụ và cách diễn giải phản hồi thuộc repository cùng feature. `AuthRepository` chỉ xử lý đăng nhập, đăng ký, Google OAuth, hồ sơ phiên hiện tại và heartbeat.
+Mỗi feature sở hữu `presentation/{screens,widgets}` và `data/` khi có UI và truy cập dữ liệu (một số feature có `application/` cho Riverpod Notifier như `auth/` và `notifications/`). Toàn bộ màn hình `presentation/` **không gọi trực tiếp `apiClientProvider` hay HTTP**, mà chỉ làm việc thông qua Repository tương ứng (`AdminRepository`, `AiRepository`, `AuthRepository`, `ClassroomsRepository`, `CoursesRepository`, `DictationRepository`, `ExamRepository`, `NotificationsRepository`, `PaymentsRepository`, `ProfileRepository`, `ResultsRepository`, `TeacherApplicationRepository`, `TestBuilderRepository`). `core/network/ApiClient` chỉ cung cấp thao tác HTTP chung; `AuthRepository` chỉ xử lý đăng nhập, đăng ký, Google OAuth, hồ sơ phiên hiện tại và heartbeat.
 
 Các màn hình tổng hợp có thể phối hợp repository của feature khác khi đó là một luồng điều hướng rõ ràng: `CourseDetailScreen` gọi Payments để checkout, còn tab cá nhân hiển thị dữ liệu từ Results và Payments. Không đặt API nghiệp vụ của feature kia vào repository hiện tại.
 

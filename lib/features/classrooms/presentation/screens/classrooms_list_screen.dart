@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/constants/app_assets.dart';
-import '../../../../core/network/api_client.dart';
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/utils/error_utils.dart';
 import '../../../../core/utils/role_utils.dart';
@@ -12,6 +10,8 @@ import '../../../../core/widgets/app_feedback.dart';
 import '../../../../core/widgets/empty_view.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../data/classrooms_repository.dart';
+import '../widgets/classroom_banner.dart';
 
 /// Màn hình Danh sách Lớp học:
 /// - Học viên/Giáo viên xem danh sách lớp của mình (hiển thị màu chủ đề & ảnh bìa).
@@ -72,9 +72,7 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
       _error = null;
     });
     try {
-      _classes = ApiClient.listData(
-        await ref.read(apiClientProvider).get('/classrooms/mine'),
-      );
+      _classes = await ref.read(classroomsRepositoryProvider).myClassrooms();
     } catch (error) {
       _error = error;
     }
@@ -92,9 +90,7 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
       return;
     }
     try {
-      await ref
-          .read(apiClientProvider)
-          .post('/classrooms/join', data: {'classCode': code});
+      await ref.read(classroomsRepositoryProvider).joinClassroom(code);
       _join.clear();
       if (mounted) {
         AppFeedback.toast(
@@ -168,11 +164,9 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
     }
 
     try {
-      await ref
-          .read(apiClientProvider)
-          .post(
-            '/classrooms',
-            data: {'className': className, 'description': classDesc},
+      await ref.read(classroomsRepositoryProvider).createClassroom(
+            className: className,
+            description: classDesc,
           );
       if (mounted) {
         AppFeedback.toast(
@@ -191,16 +185,6 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
         );
       }
     }
-  }
-
-  Color _parseThemeColor(String? hex) {
-    if (hex == null || hex.isEmpty) return EditorialColors.accent;
-    final clean = hex.replaceFirst('#', '').trim();
-    if (clean.length == 6) {
-      final parsed = int.tryParse('FF$clean', radix: 16);
-      if (parsed != null) return Color(parsed);
-    }
-    return EditorialColors.accent;
   }
 
   String _memberStatusLabel(String status) => switch (status.toUpperCase()) {
@@ -380,7 +364,7 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
         .toString()
         .toUpperCase();
     final isOwner = item['owner'] == true || item['isOwner'] == true;
-    final themeColor = _parseThemeColor(item['themeColor']?.toString());
+    final themeColor = parseClassroomThemeColor(item['themeColor']?.toString());
     final canOpen = isOwner || status == 'APPROVED';
 
     return Card(
@@ -412,7 +396,9 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
               height: 68,
               decoration: BoxDecoration(
                 image: DecorationImage(
-                  image: const AssetImage(AppAssets.classroomAutumn),
+                  image: resolveClassroomBannerImage(
+                    item['bannerUrl']?.toString(),
+                  ),
                   fit: BoxFit.cover,
                   colorFilter: ColorFilter.mode(
                     themeColor.withValues(alpha: .68),

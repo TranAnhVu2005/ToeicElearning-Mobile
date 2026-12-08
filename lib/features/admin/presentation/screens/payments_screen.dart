@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_client.dart';
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/theme/editorial_typography.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/error_utils.dart';
 import '../../../../core/widgets/app_feedback.dart';
+import '../../data/admin_repository.dart';
 import '../admin_shared.dart';
 
 /// Màn hình Quản lý Giao dịch PayOS (Admin):
@@ -45,20 +44,15 @@ class _AdminPaymentsScreenState extends AdminScreenState<AdminPaymentsScreen> {
 
   @override
   Future<void> load() => loadSafely(() async {
-    final response = await ref
-        .read(apiClientProvider)
-        .get(
-          '/admin/payments',
-          query: {
-            if (_status != 'ALL') 'status': _status,
-            if (_product != 'ALL') 'productType': _product,
-            if (_search.text.trim().isNotEmpty) 'keyword': _search.text.trim(),
-            if (_fromDate != null)
-              'from': DateTimeUtils.formatApiDate(_fromDate!),
-            if (_toDate != null) 'to': DateTimeUtils.formatApiDate(_toDate!),
-            'page': page,
-            'size': 20,
-          },
+    final response = await ref.read(adminRepositoryProvider).payments(
+          page: page,
+          status: _status == 'ALL' ? null : _status,
+          productType: _product == 'ALL' ? null : _product,
+          keyword: _search.text.trim(),
+          from: _fromDate == null
+              ? null
+              : DateTimeUtils.formatApiDate(_fromDate!),
+          to: _toDate == null ? null : DateTimeUtils.formatApiDate(_toDate!),
         );
     applyPage(response);
   });
@@ -98,9 +92,7 @@ class _AdminPaymentsScreenState extends AdminScreenState<AdminPaymentsScreen> {
     final id = adminId(row);
     if (id.isEmpty) return;
     try {
-      final detail = ApiClient.mapData(
-        await ref.read(apiClientProvider).get('/admin/payments/$id'),
-      );
+      final detail = await ref.read(adminRepositoryProvider).paymentDetail(id);
       if (!mounted) return;
       await showDialog<void>(
         context: context,

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_client.dart';
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/theme/editorial_typography.dart';
 import '../../../../core/utils/date_time_utils.dart';
+import '../../data/admin_repository.dart';
 import '../admin_shared.dart';
 
 /// Màn hình Tổng quan Quản trị (Admin Dashboard):
@@ -43,24 +42,24 @@ class _AdminDashboardScreenState
 
   @override
   Future<void> load() => loadSafely(() async {
-    final api = ref.read(apiClientProvider);
+    final repo = ref.read(adminRepositoryProvider);
     final queryRange = {
       'from': DateTimeUtils.formatApiDate(_fromDate),
       'to': DateTimeUtils.formatApiDate(_toDate),
     };
-    final responses = await Future.wait([
-      api.get('/admin/metrics/overview'),
-      api.get('/admin/metrics/tests', query: queryRange),
-      api.get('/admin/metrics/activity', query: queryRange),
-      api.get('/admin/metrics/activity/monthly', query: {'months': _months}),
-      api.get('/admin/audit-events', query: {'page': page, 'size': 20}),
+    final results = await Future.wait<dynamic>([
+      repo.overviewMetrics(),
+      repo.testMetrics(queryRange),
+      repo.activityMetrics(queryRange),
+      repo.monthlyActivity(_months),
+      repo.auditEvents(page: page),
     ]);
 
-    summary = ApiClient.mapData(responses[0]);
-    _dailyTests = ApiClient.listData(responses[1]);
-    _dailyActivity = ApiClient.listData(responses[2]);
-    _monthlyActivity = ApiClient.listData(responses[3]);
-    applyPage(responses[4]);
+    summary = results[0] as Map<String, dynamic>;
+    _dailyTests = results[1] as List<Map<String, dynamic>>;
+    _dailyActivity = results[2] as List<Map<String, dynamic>>;
+    _monthlyActivity = results[3] as List<Map<String, dynamic>>;
+    applyPage(results[4]);
   });
 
   Future<void> _pickRange() async {

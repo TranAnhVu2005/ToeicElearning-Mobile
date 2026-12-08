@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/widgets/app_feedback.dart';
 import '../../../auth/application/auth_controller.dart';
+import '../../data/admin_repository.dart';
 import '../admin_shared.dart';
 
 /// Màn hình Quản lý Người dùng (Admin): tìm kiếm, sắp xếp, phân trang và khóa/mở khóa tài khoản.
@@ -37,17 +37,11 @@ class _AdminUsersScreenState extends AdminScreenState<AdminUsersScreen> {
 
   @override
   Future<void> load() => loadSafely(() async {
-    final response = await ref
-        .read(apiClientProvider)
-        .get(
-          '/admin/users',
-          query: {
-            'numberPage': page,
-            'sizeOfPage': 20,
-            'keyWord': keyword,
-            'sortBy': _sortBy,
-            'direction': _direction,
-          },
+    final response = await ref.read(adminRepositoryProvider).users(
+          page: page,
+          keyword: keyword,
+          sortBy: _sortBy,
+          direction: _direction,
         );
     applyPage(response);
   });
@@ -76,11 +70,8 @@ class _AdminUsersScreenState extends AdminScreenState<AdminUsersScreen> {
     if (confirmed != true) return;
     await runAction(
       () => ref
-          .read(apiClientProvider)
-          .patch(
-            '/admin/changestatus',
-            data: {'userId': id, 'isLocked': !locked},
-          ),
+          .read(adminRepositoryProvider)
+          .changeUserLock(id, isLocked: !locked),
       success: locked ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.',
     );
   }

@@ -1,15 +1,13 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/network/api_client.dart';
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/utils/error_utils.dart';
 import '../../../../core/widgets/app_feedback.dart';
+import '../../data/admin_repository.dart';
 import '../admin_shared.dart';
 
 /// Màn hình Quản lý Đề thi hệ thống (Admin):
@@ -45,18 +43,12 @@ class _AdminTestsScreenState extends AdminScreenState<AdminTestsScreen> {
 
   @override
   Future<void> load() => loadSafely(() async {
-    final response = await ref
-        .read(apiClientProvider)
-        .get(
-          '/exam/admin/list',
-          query: {
-            'numberPage': page,
-            'sizeOfPage': 20,
-            'keyWord': keyword,
-            'status': filter == 'ALL' ? null : filter,
-            'sortBy': _sortBy,
-            'direction': _direction,
-          },
+    final response = await ref.read(adminRepositoryProvider).adminTests(
+          page: page,
+          keyword: keyword,
+          status: filter == 'ALL' ? null : filter,
+          sortBy: _sortBy,
+          direction: _direction,
         );
     applyPage(response);
   });
@@ -105,19 +97,13 @@ class _AdminTestsScreenState extends AdminScreenState<AdminTestsScreen> {
                             if (picked == null) return;
                             setDialogState(() => uploadingCover = true);
                             try {
-                              final uploaded = ApiClient.mapData(
-                                await ref.read(apiClientProvider).upload(
-                                  '/media/upload',
-                                  {
-                                    'file': await MultipartFile.fromFile(
-                                      picked.path,
-                                      filename: picked.name,
-                                    ),
-                                    'folder': 'exams/$id/covers',
-                                    'privateExamMedia': false,
-                                  },
-                                ),
-                              );
+                              final uploaded = await ref
+                                  .read(adminRepositoryProvider)
+                                  .uploadMediaFile(
+                                    filePath: picked.path,
+                                    filename: picked.name,
+                                    folder: 'exams/$id/covers',
+                                  );
                               coverCtrl.text = (uploaded['url'] ?? '')
                                   .toString();
                             } catch (e) {
@@ -199,19 +185,14 @@ class _AdminTestsScreenState extends AdminScreenState<AdminTestsScreen> {
     }
 
     await runAction(
-      () => ref
-          .read(apiClientProvider)
-          .patch(
-            '/exam/update/$id/metadata',
-            data: {
-              'titleTest': nextTitle,
-              'coverImageUrl': nextCover.isEmpty ? null : nextCover,
-              'clearCoverImage': nextCover.isEmpty,
-              'status': row['status'],
-              'isVip': isVip,
-              'vipPriceVnd': isVip ? parsedPrice : null,
-            },
-          ),
+      () => ref.read(adminRepositoryProvider).updateTestMetadata(id, {
+        'titleTest': nextTitle,
+        'coverImageUrl': nextCover.isEmpty ? null : nextCover,
+        'clearCoverImage': nextCover.isEmpty,
+        'status': row['status'],
+        'isVip': isVip,
+        'vipPriceVnd': isVip ? parsedPrice : null,
+      }),
       success: 'Đã cập nhật thông tin đề thi.',
     );
   }
@@ -224,8 +205,8 @@ class _AdminTestsScreenState extends AdminScreenState<AdminTestsScreen> {
     if (id.isEmpty) return;
     await runAction(
       () => ref
-          .read(apiClientProvider)
-          .patch('/exam/$id/${publish ? 'publish' : 'draft'}'),
+          .read(adminRepositoryProvider)
+          .setTestPublished(id, publish: publish),
       success: publish ? 'Đã xuất bản đề thi.' : 'Đã chuyển đề về bản nháp.',
     );
   }
@@ -244,7 +225,7 @@ class _AdminTestsScreenState extends AdminScreenState<AdminTestsScreen> {
     if (confirmed != true) return;
 
     try {
-      final res = await ref.read(apiClientProvider).delete('/exam/delete/$id');
+      final res = await ref.read(adminRepositoryProvider).deleteTest(id);
       final outcome = (res is Map ? res['data'] : res)?.toString() ?? '';
       if (mounted) {
         AppFeedback.toast(

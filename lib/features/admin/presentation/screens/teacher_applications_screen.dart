@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
 import '../../../../core/utils/date_time_utils.dart';
 import '../../../../core/widgets/app_feedback.dart';
+import '../../data/admin_repository.dart';
 import '../admin_shared.dart';
 
 /// Màn hình Duyệt Hồ sơ Giáo viên (Admin):
@@ -40,14 +40,10 @@ class _AdminTeacherApplicationsScreenState
   @override
   Future<void> load() => loadSafely(() async {
     final response = await ref
-        .read(apiClientProvider)
-        .get(
-          '/admin/teacher-applications',
-          query: {
-            if (filter != 'ALL') 'status': filter,
-            'page': page,
-            'size': 20,
-          },
+        .read(adminRepositoryProvider)
+        .teacherApplications(
+          page: page,
+          status: filter == 'ALL' ? null : filter,
         );
     applyPage(response);
   });
@@ -104,14 +100,11 @@ class _AdminTeacherApplicationsScreenState
       if (confirmed != true) return;
     }
 
-    final api = ref.read(apiClientProvider);
+    final repo = ref.read(adminRepositoryProvider);
     await runAction(
       () => approve
-          ? api.patch('/admin/teacher-applications/$id/approve')
-          : api.patch(
-              '/admin/teacher-applications/$id/reject',
-              data: {'reason': _reason.text.trim()},
-            ),
+          ? repo.approveTeacherApplication(id)
+          : repo.rejectTeacherApplication(id, _reason.text.trim()),
       success: approve ? 'Đã duyệt hồ sơ.' : 'Đã từ chối hồ sơ.',
     );
   }

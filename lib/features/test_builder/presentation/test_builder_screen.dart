@@ -1,20 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../core/network/api_client.dart';
-import '../../../core/providers/network_providers.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
+import '../data/test_builder_repository.dart';
 
 /// Trình soạn thảo Đề thi TOEIC toàn màn hình (`Part -> ContextQuestion -> Question`):
 /// - Dùng chung cho cả Admin (`/admin/tests/*`) và Giáo viên tạo đề riêng (`/classrooms/:id/tests/*`).
@@ -167,12 +165,10 @@ class _TestBuilderScreenState extends ConsumerState<TestBuilderScreen> {
     });
     try {
       if (widget.testId != null) {
-        final path = widget.classroomId == null
-            ? '/exam/admin/${widget.testId}'
-            : '$_base/${widget.testId}';
-        final data = ApiClient.mapData(
-          await ref.read(apiClientProvider).get(path),
-        );
+        final data = await ref.read(testBuilderRepositoryProvider).getTest(
+              testId: widget.testId!,
+              classroomId: widget.classroomId,
+            );
         _title.text = '${data['titleTest'] ?? ''}';
         _cover.text = '${data['coverImageUrl'] ?? ''}';
         _originalStatus = (data['status'] ?? 'DRAFT').toString().toUpperCase();
@@ -401,40 +397,33 @@ class _TestBuilderScreenState extends ConsumerState<TestBuilderScreen> {
     _draftTimer?.cancel();
     setState(() => _saving = true);
     try {
-      final api = ref.read(apiClientProvider);
+      final repo = ref.read(testBuilderRepositoryProvider);
       final targetStatus = publish
           ? 'PUBLISHED'
           : (widget.testId != null ? _originalStatus : 'DRAFT');
       final body = _payload(status: targetStatus);
 
       if (widget.testId == null) {
-        final response = await api.post(
-          '$_base${widget.classroomId == null ? '/create' : ''}',
+        final id = await repo.createTest(
           data: body,
+          classroomId: widget.classroomId,
         );
-        final id =
-            '${response is Map ? (response['data'] ?? response['testId'] ?? '') : response}'
-                .replaceAll('"', '')
-                .trim();
         if (publish && id.isNotEmpty) {
-          await api.patch(
-            widget.classroomId == null
-                ? '/exam/$id/publish'
-                : '$_base/$id/publish',
+          await repo.publishTest(
+            testId: id,
+            classroomId: widget.classroomId,
           );
         }
       } else {
-        await api.put(
-          widget.classroomId == null
-              ? '/exam/update/${widget.testId}'
-              : '$_base/${widget.testId}',
+        await repo.updateTest(
+          testId: widget.testId!,
           data: body,
+          classroomId: widget.classroomId,
         );
         if (publish && _originalStatus != 'PUBLISHED') {
-          await api.patch(
-            widget.classroomId == null
-                ? '/exam/${widget.testId}/publish'
-                : '$_base/${widget.testId}/publish',
+          await repo.publishTest(
+            testId: widget.testId!,
+            classroomId: widget.classroomId,
           );
         }
       }
@@ -489,13 +478,14 @@ class _TestBuilderScreenState extends ConsumerState<TestBuilderScreen> {
       return;
     }
     try {
-      final result = ApiClient.mapData(
-        await ref.read(apiClientProvider).upload('/media/upload', {
-          'file': MultipartFile.fromBytes(file.bytes!, filename: file.name),
-          'folder': audio ? 'exam/audios' : 'exam/images',
-          'privateExamMedia': true,
-        }),
-      );
+      final result = await ref
+          .read(testBuilderRepositoryProvider)
+          .uploadMediaBytes(
+            bytes: file.bytes!,
+            filename: file.name,
+            folder: audio ? 'exam/audios' : 'exam/images',
+            privateExamMedia: true,
+          );
       if (!mounted) return;
       setState(() {
         contextItem['${kind}Url'] = result['url'];
@@ -523,13 +513,14 @@ class _TestBuilderScreenState extends ConsumerState<TestBuilderScreen> {
       return;
     }
     try {
-      final result = ApiClient.mapData(
-        await ref.read(apiClientProvider).upload('/media/upload', {
-          'file': MultipartFile.fromBytes(file.bytes!, filename: file.name),
-          'folder': 'exam/covers',
-          'privateExamMedia': false,
-        }),
-      );
+      final result = await ref
+          .read(testBuilderRepositoryProvider)
+          .uploadMediaBytes(
+            bytes: file.bytes!,
+            filename: file.name,
+            folder: 'exam/covers',
+            privateExamMedia: false,
+          );
       if (!mounted) return;
       setState(() {
         _cover.text = '${result['url'] ?? ''}';
@@ -1182,11 +1173,9 @@ class _ClassroomTestsScreenState extends ConsumerState<ClassroomTestsScreen> {
       _error = null;
     });
     try {
-      _tests = ApiClient.listData(
-        await ref
-            .read(apiClientProvider)
-            .get(_path, query: {'numberPage': 1, 'sizeOfPage': 100}),
-      );
+      _tests = await ref
+          .read(testBuilderRepositoryProvider)
+          .classroomTests(widget.classroomId);
     } catch (e) {
       _error = e;
     }
@@ -1196,7 +1185,10 @@ class _ClassroomTestsScreenState extends ConsumerState<ClassroomTestsScreen> {
   Future<void> _publish(Map<String, dynamic> test) async {
     final id = '${test['id'] ?? ''}';
     try {
-      await ref.read(apiClientProvider).patch('$_path/$id/publish');
+      await ref.read(testBuilderRepositoryProvider).publishTest(
+            testId: id,
+            classroomId: widget.classroomId,
+          );
       if (mounted) {
         AppFeedback.toast(
           context,
@@ -1223,7 +1215,9 @@ class _ClassroomTestsScreenState extends ConsumerState<ClassroomTestsScreen> {
     );
     if (yes != true) return;
     try {
-      await ref.read(apiClientProvider).delete('$_path/$id');
+      await ref
+          .read(testBuilderRepositoryProvider)
+          .deleteClassroomTest(widget.classroomId, id);
       if (mounted) {
         AppFeedback.toast(
           context,
