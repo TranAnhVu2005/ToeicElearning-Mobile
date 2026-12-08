@@ -106,7 +106,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.only(bottom: 92),
             children: [
             SizedBox(
               height: 148,
@@ -270,6 +270,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                   Expanded(
                     child: DropdownButtonFormField<bool?>(
                       initialValue: _isVip,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Gói đề',
                         isDense: true,
@@ -292,6 +293,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: '$_sortBy:$_direction',
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Sắp xếp',
                         isDense: true,

@@ -234,20 +234,26 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Lớp học')),
-      floatingActionButton: isTeacher
-          ? FloatingActionButton.extended(
-              onPressed: _createClass,
-              icon: const Icon(Icons.add),
-              label: const Text('Tạo lớp'),
-            )
-          : null,
+      appBar: AppBar(
+        title: const Text('Lớp học'),
+        actions: [
+          if (isTeacher)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: _createClass,
+                icon: const Icon(Icons.add),
+                label: const Text('Tạo lớp'),
+              ),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
             children: [
               if (isStudent) ...[
                 Card(

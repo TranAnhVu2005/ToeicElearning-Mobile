@@ -12,7 +12,7 @@ extension _ClassroomStreamTab on _ClassroomDetailScreenState {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         children: [
           Container(
             padding: const EdgeInsets.all(16),

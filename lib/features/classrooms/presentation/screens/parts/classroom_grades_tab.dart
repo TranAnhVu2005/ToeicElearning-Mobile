@@ -21,7 +21,7 @@ extension _ClassroomGradesTab on _ClassroomDetailScreenState {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
         children: [
           if (!_isOwnerTeacher && avg != null)
             Container(

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -121,7 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _nunaCompanionCard(context),
             _featuredSection(context),
             _parts(context),
-            const SizedBox(height: 24),
+            const SizedBox(height: 92),
           ],
         ),
       ),
@@ -129,10 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   );
 
   Widget _hero(BuildContext context) => SizedBox(
-    height: math.min(
-      math.max(MediaQuery.sizeOf(context).height * .58, 500),
-      560,
-    ),
+    height: (MediaQuery.sizeOf(context).height * .46).clamp(360.0, 440.0),
     child: Stack(
       fit: StackFit.expand,
       children: [
@@ -748,26 +744,14 @@ class _HomeExamCard extends StatelessWidget {
                   ? Image.network(
                       cover,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Text(
-                          'Chưa có ảnh',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: EditorialColors.muted,
-                          ),
-                        ),
+                      errorBuilder: (_, _, _) => Image.asset(
+                        AppAssets.coursesBookBg,
+                        fit: BoxFit.cover,
                       ),
                     )
-                  : const Center(
-                      child: Text(
-                        'Chưa có ảnh',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: EditorialColors.muted,
-                        ),
-                      ),
+                  : Image.asset(
+                      AppAssets.coursesBookBg,
+                      fit: BoxFit.cover,
                     ),
             ),
             const SizedBox(width: 12),

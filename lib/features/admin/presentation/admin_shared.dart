@@ -90,7 +90,7 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
           onRefresh: load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 92),
             children: [
               _adminHeaderBanner(context),
               const SizedBox(height: 12),
@@ -227,30 +227,38 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
     ),
   );
 
-  Widget adminNavigation(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final item in const [
-            ('Tổng quan', '/admin/dashboard'),
-            ('Người dùng', '/admin/users'),
-            ('Đề thi', '/admin/tests'),
-            ('Thanh toán', '/admin/payments'),
-            ('Hồ sơ giáo viên', '/admin/teacher-applications'),
-          ])
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: OutlinedButton(
-                onPressed: () => context.go(item.$2),
-                child: Text(item.$1),
+  Widget adminNavigation(BuildContext context) {
+    final currentPath = GoRouterState.of(context).uri.path;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final item in const [
+              ('Tổng quan', '/admin/dashboard'),
+              ('Người dùng', '/admin/users'),
+              ('Đề thi', '/admin/tests'),
+              ('Thanh toán', '/admin/payments'),
+              ('Hồ sơ giáo viên', '/admin/teacher-applications'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: currentPath == item.$2
+                    ? FilledButton(
+                        onPressed: () => context.go(item.$2),
+                        child: Text(item.$1),
+                      )
+                    : OutlinedButton(
+                        onPressed: () => context.go(item.$2),
+                        child: Text(item.$1),
+                      ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Future<void> runAction(
     Future<dynamic> Function() action, {

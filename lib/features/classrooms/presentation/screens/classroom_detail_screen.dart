@@ -158,6 +158,17 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text('${cls['className'] ?? 'Lớp học'}'),
+        actions: [
+          if (_isOwnerTeacher && _tabs.index == 1)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: _createAssignment,
+                icon: const Icon(Icons.assignment_add),
+                label: const Text('Giao bài'),
+              ),
+            ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
@@ -190,13 +201,6 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
                 ],
               ),
       ),
-      floatingActionButton: _isOwnerTeacher && _tabs.index == 1
-          ? FloatingActionButton.extended(
-              onPressed: _createAssignment,
-              icon: const Icon(Icons.assignment_add),
-              label: const Text('Giao bài'),
-            )
-          : null,
     );
   }
 }

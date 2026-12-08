@@ -257,7 +257,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       height: 48,
                       child: OutlinedButton.icon(
                         onPressed: _busy ? null : _google,
-                        icon: const Icon(Icons.account_circle_outlined),
+                        icon: const GoogleLogoIcon(size: 20),
                         label: const Text('Đăng nhập bằng Google'),
                       ),
                     ),

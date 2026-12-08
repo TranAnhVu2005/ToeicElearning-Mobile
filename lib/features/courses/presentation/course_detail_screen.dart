@@ -172,7 +172,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                 )
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.only(bottom: 24),
+                  padding: const EdgeInsets.only(bottom: 92),
                   children: [
                     _header(),
                     const SizedBox(height: 16),
@@ -233,15 +233,10 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          const Text(
-            'Trang chủ  /  Đề thi  /',
-            style: TextStyle(color: EditorialColors.muted),
-          ),
-          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,

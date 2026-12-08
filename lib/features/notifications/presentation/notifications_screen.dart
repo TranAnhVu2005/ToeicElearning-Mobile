@@ -250,7 +250,43 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Thông báo')),
+      appBar: AppBar(
+        title: const Text('Thông báo'),
+        actions: [
+          if (auth.valueOrNull != null)
+            PopupMenuButton<String>(
+              tooltip: 'Thao tác thông báo',
+              enabled: !_busy,
+              onSelected: (value) {
+                if (value == 'read_all') _markAllRead();
+                if (value == 'delete_read') _deleteRead();
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'read_all',
+                  enabled: _unreadCount > 0,
+                  child: const Row(
+                    children: [
+                      Icon(Icons.done_all, size: 18),
+                      SizedBox(width: 8),
+                      Text('Đánh dấu đọc tất cả'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: 'delete_read',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline, size: 18),
+                      SizedBox(width: 8),
+                      Text('Xóa thông báo đã đọc'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
       body: SafeArea(
         child: auth.isLoading
             ? const Center(child: CircularProgressIndicator())
@@ -286,6 +322,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text('Chưa đọc ($_unreadCount)'),
+                selected: _unreadOnly,
+                onSelected: _setUnread,
+              ),
+            ),
             for (final entry in _categories.entries)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -298,44 +342,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           ],
         ),
       ),
-      SwitchListTile(
-        title: const Text('Chỉ hiện chưa đọc'),
-        value: _unreadOnly,
-        onChanged: _setUnread,
-        secondary: Badge(
-          label: Text('$_unreadCount'),
-          child: const Icon(Icons.mark_email_unread_outlined),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy || _unreadCount == 0 ? null : _markAllRead,
-                  icon: const Icon(Icons.done_all),
-                  label: const Text('Đọc tất cả'),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _deleteRead,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Xóa đã đọc'),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       Expanded(
         child: RefreshIndicator(
           onRefresh: () => _load(),
@@ -386,7 +393,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 )
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 92),
                   itemCount: _rows.length + 1,
                   itemBuilder: (context, index) {
                     if (index == _rows.length) return _pagination();
