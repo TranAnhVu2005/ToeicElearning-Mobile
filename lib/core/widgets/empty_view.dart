@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// Widget hiển thị trạng thái rỗng (Empty State) thống nhất trên toàn ứng dụng.
 class EmptyView extends StatelessWidget {
   const EmptyView({
     super.key,

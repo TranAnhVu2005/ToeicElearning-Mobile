@@ -9,7 +9,7 @@
 | 1 | `/` | `HomePage.jsx` | Public | — | `/` (Tab 1: Trang chủ) |
 | 2 | `/contact` | `ContactPage.jsx` | Public | — | `/contact` |
 | 3 | `/practice` | `<Navigate to="/courses" replace />` | Public (Redirect) | — | Redirect → `/courses` |
-| 4 | `/courses` | `CoursesPage.jsx` | Public | `?category=ALL\|FULL\|LISTENING\|READING` | `/courses` (Tab 2: Đề thi) |
+| 4 | `/courses` | `CoursesPage.jsx` | Public | `?category=ALL\|FULL\|LISTENING\|READING&isVip=true\|false` | `/courses` (Tab 2: Đề thi) |
 | 5 | `/courses/:testId` | `CourseDetailPage.jsx` | Public (nội dung theo quyền) | — | `/courses/:testId` |
 | 6 | `/courses/:testId/take` | `ExamTakePage.jsx` | Authenticated | `?mode=full\|part\|retry&parts=1,2&timer=...&assignmentId=...&sourceResultId=...` | `/courses/:testId/take` (Full-screen, ẩn BottomNav & Nuna) |
 | 7 | `/courses/:testId/dictation` | `DictationTakePage.jsx` | Web: không bọc `ProtectedRoute` *(xem `OPEN_QUESTIONS.md` #1)*; API bắt buộc Authenticated | `?part=all\|1..4&speed=1` | `/courses/:testId/dictation` (**Khuyến nghị yêu cầu Auth**) |
@@ -35,16 +35,24 @@
 ## 2. Sơ đồ điều hướng trên Mobile (Bottom Navigation 5 mục + Sub-routes)
 
 ```text
-Bottom Navigation Bar (hiển thị trên các màn hình chính)
+Bottom Navigation Bar (hiển thị trên các màn hình chính, tùy biến Tab 3 theo vai trò)
 ├── Tab 1: Trang chủ        (/)              -> Hero, Lộ trình, Đề nổi bật, Bảng 7 Parts
 ├── Tab 2: Đề thi           (/courses)       -> Danh mục đề -> Chi tiết đề -> [Full-screen: Phòng thi / Dictation] -> Kết quả
-├── Tab 3: Lớp học          (/classrooms)    -> Danh sách lớp -> Chi tiết lớp (4 tab: Bảng tin, Bài tập, Mọi người, Điểm số)
+├── Tab 3: Lớp học          (/classrooms)    -> [Khách / ROLE_USER / ROLE_TEACHER] Danh sách lớp -> Chi tiết lớp (4 tab)
+│   hoặc Quản trị           (/admin/dashboard)-> [ROLE_ADMIN] Tổng quan, Người dùng, Đề thi, PayOS, Hồ sơ GV
 ├── Tab 4: Thông báo        (/notifications) -> Hộp thư thông báo (badge số chưa đọc) -> Deep link tới kết quả/lớp/đề
 └── Tab 5: Cá nhân          (/profile)       -> Hồ sơ, Bảo mật, Lịch sử thi, Lịch sử thanh toán, Streak
-                                                ├── Đăng ký Giáo viên (/teacher/application) [nếu ROLE_USER]
-                                                ├── Quản trị Admin (/admin/*)               [nếu ROLE_ADMIN]
+                                                ├── Đăng ký Giáo viên (/teacher/application) [chỉ ROLE_USER]
+                                                ├── Lớp học của tôi (/classrooms)            [chỉ ROLE_TEACHER]
+                                                ├── Quản trị Admin (/admin/*)                [chỉ ROLE_ADMIN]
                                                 └── Liên hệ (/contact)
 ```
+
+### Quy tắc chặn truy cập theo vai trò (`GoRouter.redirect`)
+- `/admin/*`: Chỉ `ROLE_ADMIN` (vai trò khác chuyển về `/`).
+- `/classrooms`, `/classrooms/:id`: Chặn `ROLE_ADMIN` → chuyển về `/admin/dashboard`.
+- `/classrooms/:id/tests/**`: Chỉ `ROLE_TEACHER` (`ROLE_ADMIN` → `/admin/tests`, `ROLE_USER` → `/classrooms`).
+- `/teacher/application`: Chỉ `ROLE_USER` (`ROLE_ADMIN` → `/admin/teacher-applications`, `ROLE_TEACHER` → `/classrooms`).
 
 ### Quy tắc hiển thị Shell & Floating Button Trợ lý AI Nuna
 - **Ẩn Bottom Navigation** khi ở các màn hình tập trung toàn màn hình: `/login`, `/register`, `/courses/:testId/take`, `/courses/:testId/dictation`, `/results/:resultId`, `/payment/result`, trình soạn thảo đề thi và trình xem PDF.

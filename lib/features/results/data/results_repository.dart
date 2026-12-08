@@ -7,6 +7,7 @@ final resultsRepositoryProvider = Provider(
   (ref) => ResultsRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository tải chi tiết kết quả bài thi và lịch sử làm bài của người dùng.
 class ResultsRepository {
   const ResultsRepository(this._api);
   final ApiClient _api;

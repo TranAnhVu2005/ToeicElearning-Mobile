@@ -1,5 +1,7 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// Lưu trữ JWT access token an toàn trong Keystore (Android) / Keychain (iOS).
+/// Tuyệt đối không lưu token trong `SharedPreferences` hay file thuần.
 class SecureTokenStorage {
   SecureTokenStorage({FlutterSecureStorage? storage})
     : _storage = storage ?? const FlutterSecureStorage();

@@ -7,6 +7,7 @@ final teacherApplicationRepositoryProvider = Provider(
   (ref) => TeacherApplicationRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository gửi và tra cứu hồ sơ đăng ký trở thành Giáo viên (`/api/teacher-applications`).
 class TeacherApplicationRepository {
   const TeacherApplicationRepository(this._api);
   final ApiClient _api;

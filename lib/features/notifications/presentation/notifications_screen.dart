@@ -3,12 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
+import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
-import '../data/notifications_repository.dart';
 import '../application/notification_badge_controller.dart';
+import '../data/notifications_repository.dart';
 
+/// Màn hình Hộp thư Thông báo cá nhân:
+/// - Lọc theo 6 danh mục (`ALL`, `EXAM`, `ASSIGNMENT`, `CLASSROOM`, `PAYMENT`, `SYSTEM`) và chưa đọc.
+/// - Đánh dấu đã đọc (1 / tất cả), xóa thông báo (1 / tất cả đã đọc), định dạng giờ UTC+7
+///   và điều hướng theo `targetUrl` khi bấm vào thông báo.
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
+
   @override
   ConsumerState<NotificationsScreen> createState() =>
       _NotificationsScreenState();
@@ -26,19 +35,33 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   List<Map<String, dynamic>> _rows = [];
   String _category = 'ALL';
-  bool _unreadOnly = false, _loading = true, _busy = false;
+  bool _unreadOnly = false;
+  bool _loading = true;
+  bool _busy = false;
   bool _started = false;
-  int _page = 1, _totalPages = 1, _unreadCount = 0;
+  int _page = 1;
+  int _totalPages = 1;
+  int _unreadCount = 0;
   Object? _error;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          ref.read(authControllerProvider).valueOrNull != null &&
+          !_started) {
+        _started = true;
+        _load();
+      }
+    });
   }
 
   Future<void> _loadCount() async {
     try {
-      _unreadCount = await ref.read(notificationsRepositoryProvider).unreadCount();
+      _unreadCount = await ref
+          .read(notificationsRepositoryProvider)
+          .unreadCount();
       ref.read(notificationBadgeProvider.notifier).setCount(_unreadCount);
       if (mounted) setState(() {});
     } catch (_) {
@@ -55,7 +78,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     }
     try {
       final requestedPage = page ?? 1;
-      final response = await ref.read(notificationsRepositoryProvider).list(
+      final response = await ref
+          .read(notificationsRepositoryProvider)
+          .list(
             unreadOnly: _unreadOnly,
             category: _category,
             page: requestedPage,
@@ -63,7 +88,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
           );
       final raw = response['content'];
       if (raw is! List || response['totalPages'] is! num) {
-        throw const FormatException('Invalid notification page response.');
+        throw const FormatException('Dữ liệu phân trang thông báo không hợp lệ.');
       }
       final items = raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
       _page = requestedPage;
@@ -98,6 +123,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   String _id(Map<String, dynamic> row) => (row['id'] ?? '').toString();
   bool _isRead(Map<String, dynamic> row) => row['isRead'] == true;
 
+  Future<void> _openNotification(Map<String, dynamic> row) async {
+    await _markRead(row);
+    final target = (row['targetUrl'] ?? '').toString().trim();
+    if (!mounted || target.isEmpty) return;
+    if (target.startsWith('/')) {
+      context.push(target);
+    }
+  }
+
   Future<void> _markRead(Map<String, dynamic> row) async {
     if (_isRead(row)) return;
     final id = _id(row);
@@ -109,10 +143,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         _unreadCount = (_unreadCount - 1).clamp(0, 1 << 30);
       });
       ref.read(notificationBadgeProvider.notifier).setCount(_unreadCount);
-      await ref.read(notificationBadgeProvider.notifier).refresh();
       if (_unreadOnly) await _load();
     } catch (e) {
-      _notice('Không thể đánh dấu đã đọc: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không thể đánh dấu đã đọc.'),
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 
@@ -131,7 +170,13 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         setState(() {});
       }
     } catch (e) {
-      _notice('Không thể đánh dấu đã đọc tất cả: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không thể đánh dấu đã đọc tất cả.'),
+          type: FeedbackType.error,
+        );
+      }
       await _loadCount();
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -139,22 +184,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   Future<void> _delete(Map<String, dynamic> row) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xóa thông báo'),
-        content: const Text('Bạn có chắc muốn xóa thông báo này?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'Xóa thông báo',
+      message: 'Bạn có chắc muốn xóa thông báo này?',
+      confirmLabel: 'Xóa',
+      destructive: true,
     );
     if (confirmed != true) return;
     final wasUnread = !_isRead(row);
@@ -167,27 +202,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ref.read(notificationBadgeProvider.notifier).setCount(_unreadCount);
       await ref.read(notificationBadgeProvider.notifier).refresh();
     } catch (e) {
-      _notice('Không thể xóa thông báo: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không thể xóa thông báo.'),
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 
   Future<void> _deleteRead() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Xóa thông báo đã đọc'),
-        content: const Text('Toàn bộ thông báo đã đọc sẽ bị xóa. Tiếp tục?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
+    final confirmed = await AppFeedback.confirm(
+      context,
+      title: 'Xóa thông báo đã đọc',
+      message: 'Toàn bộ thông báo đã đọc sẽ bị xóa. Tiếp tục?',
+      confirmLabel: 'Xóa',
+      destructive: true,
     );
     if (confirmed != true) return;
     setState(() => _busy = true);
@@ -195,16 +226,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       await ref.read(notificationsRepositoryProvider).deleteRead();
       await _load();
     } catch (e) {
-      _notice('Không thể xóa thông báo đã đọc: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không thể xóa thông báo đã đọc.'),
+          type: FeedbackType.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  void _notice(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
@@ -215,14 +245,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       if (next.valueOrNull != null && !_started) {
         _started = true;
         _load();
-        _loadCount();
       }
     });
-    if (auth.valueOrNull != null && !_started) {
-      _started = true;
-      _load();
-      _loadCount();
-    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Thông báo')),
       body: SafeArea(
@@ -235,9 +260,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   children: [
                     const Text('Đăng nhập để xem thông báo.'),
                     const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => context.go('/login'),
-                      child: const Text('Đăng nhập'),
+                    SizedBox(
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () => context.go('/login'),
+                        child: const Text('Đăng nhập'),
+                      ),
                     ),
                   ],
                 ),
@@ -324,18 +352,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   children: [
                     SizedBox(
                       height: 360,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('Không tải được thông báo.'),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: () => _load(),
-                              child: const Text('Thử lại'),
-                            ),
-                          ],
+                      child: ErrorView(
+                        message: parseApiError(
+                          _error!,
+                          fallback: 'Không tải được thông báo.',
                         ),
+                        onRetry: () => _load(),
                       ),
                     ),
                   ],
@@ -345,7 +367,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
                     const SizedBox(height: 36),
-                    Image.asset('assets/images/notifications/toby_sleeping.png', height: 130),
+                    Image.asset(
+                      'assets/images/notifications/toby_sleeping.png',
+                      height: 130,
+                    ),
                     const SizedBox(height: 12),
                     Text(
                       _unreadOnly
@@ -362,8 +387,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   itemCount: _rows.length + 1,
                   itemBuilder: (context, index) {
                     if (index == _rows.length) return _pagination();
-                    final row = _rows[index];
-                    return _notificationCard(row);
+                    return _notificationCard(_rows[index]);
                   },
                 ),
         ),
@@ -376,6 +400,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     final category = (row['category'] ?? 'SYSTEM').toString();
     final title = (row['title'] ?? 'Thông báo').toString();
     final body = (row['message'] ?? '').toString();
+
     return Card(
       elevation: 0,
       color: read ? Colors.white : EditorialColors.accentSoft,
@@ -384,7 +409,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
         borderRadius: BorderRadius.circular(4),
       ),
       child: InkWell(
-        onTap: () => _markRead(row),
+        onTap: () => _openNotification(row),
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -428,7 +453,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 Text(body, maxLines: 4, overflow: TextOverflow.ellipsis),
               const SizedBox(height: 6),
               Text(
-                (row['createdAt'] ?? '').toString(),
+                DateTimeUtils.formatDateTime(row['createdAt']),
                 style: const TextStyle(
                   fontSize: 12,
                   color: EditorialColors.muted,

@@ -3,43 +3,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/utils/role_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/teacher_application_repository.dart';
 
+/// Màn hình Đăng ký Giáo viên:
+/// - Gửi hồ sơ, thanh toán phí xét duyệt qua PayOS hoặc tạo lại mã QR nếu link cũ hết hạn.
+/// - Hiển thị trạng thái hồ sơ (`PENDING_PAYMENT`, `PENDING_REVIEW`, `APPROVED`, `REJECTED` kèm lý do từ chối)
+///   và tự động đồng bộ trạng thái khi quay lại từ trình duyệt PayOS.
 class TeacherApplicationScreen extends ConsumerStatefulWidget {
   const TeacherApplicationScreen({super.key});
+
   @override
   ConsumerState<TeacherApplicationScreen> createState() =>
       _TeacherApplicationScreenState();
 }
 
 class _TeacherApplicationScreenState
-    extends ConsumerState<TeacherApplicationScreen> {
+    extends ConsumerState<TeacherApplicationScreen>
+    with WidgetsBindingObserver {
   final _statement = TextEditingController();
   Map<String, dynamic> _application = {};
-  bool _loading = true, _submitting = false;
+  bool _loading = true;
+  bool _submitting = false;
+  bool _openedCheckout = false;
   Object? _error;
 
   String get _status =>
-      (_application['status'] ?? 'NONE')
-          .toString()
-          .toUpperCase();
-  String? _deepString(Map<String, dynamic> map, String key) {
-    final value = map[key];
-    if (value is String && value.isNotEmpty) return value;
-    for (final nested in map.values) {
-      if (nested is Map) {
-        final found = _deepString(Map<String, dynamic>.from(nested), key);
-        if (found != null) return found;
-      }
-    }
-    return null;
-  }
+      (_application['status'] ?? 'NONE').toString().toUpperCase();
+
+  bool get _canApply =>
+      _status == 'NONE' ||
+      _status == 'PENDING_PAYMENT' ||
+      _status == 'REJECTED';
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _statement.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _openedCheckout && !_loading) {
+      _openedCheckout = false;
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -48,7 +68,9 @@ class _TeacherApplicationScreenState
       _error = null;
     });
     try {
-      _application = await ref.read(teacherApplicationRepositoryProvider).mine();
+      _application = await ref
+          .read(teacherApplicationRepositoryProvider)
+          .mine();
       if (_statement.text.isEmpty) {
         _statement.text = (_application['statement'] ?? '').toString();
       }
@@ -61,26 +83,48 @@ class _TeacherApplicationScreenState
   Future<void> _submit() async {
     final user = ref.read(authControllerProvider).valueOrNull;
     if (user == null) {
-      _notice('Đăng nhập để gửi hồ sơ giáo viên.');
+      AppFeedback.toast(
+        context,
+        'Đăng nhập để gửi hồ sơ giáo viên.',
+        type: FeedbackType.warning,
+      );
       return;
     }
-    if (user['role'] != 'ROLE_USER') {
-      _notice('Tài khoản hiện tại không thể gửi hồ sơ mới.');
+    if (RoleUtils.extractRole(user) != 'ROLE_USER') {
+      AppFeedback.toast(
+        context,
+        'Tài khoản hiện tại không thể gửi hồ sơ mới.',
+        type: FeedbackType.warning,
+      );
       return;
     }
     setState(() => _submitting = true);
     try {
-      final result = await ref.read(teacherApplicationRepositoryProvider).submit(_statement.text.trim());
-      final checkoutUrl = _deepString(result, 'checkoutUrl');
+      final result = await ref
+          .read(teacherApplicationRepositoryProvider)
+          .submit(_statement.text.trim());
       _application = result;
+      final checkoutUrl = (result['checkoutUrl'] ?? '').toString().trim();
       if (mounted) setState(() {});
-      if (checkoutUrl != null) await _openCheckout(checkoutUrl);
-      await _load();
-      if (checkoutUrl == null) {
-        _notice('Đã gửi hồ sơ. Cập nhật trạng thái để kiểm tra thanh toán.');
+      if (checkoutUrl.isNotEmpty) {
+        _openedCheckout = true;
+        await _openCheckout(checkoutUrl);
+      } else if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Đã gửi hồ sơ. Vui lòng kiểm tra trạng thái thanh toán.',
+          type: FeedbackType.success,
+        );
+        await _load();
       }
     } catch (e) {
-      if (mounted) _notice('Không gửi được hồ sơ: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không gửi được hồ sơ.'),
+          type: FeedbackType.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -89,28 +133,33 @@ class _TeacherApplicationScreenState
   Future<void> _openCheckout(String raw) async {
     final uri = Uri.tryParse(raw);
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      _notice('Liên kết PayOS không hợp lệ.');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Liên kết PayOS không hợp lệ.',
+          type: FeedbackType.warning,
+        );
+      }
       return;
     }
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-      if (!opened && mounted) _notice('Không mở được trang PayOS.');
+      if (!opened && mounted) {
+        AppFeedback.toast(
+          context,
+          'Không mở được trang PayOS.',
+          type: FeedbackType.warning,
+        );
+      }
     } catch (e) {
-      _notice('Không mở được trang thanh toán: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không mở được trang thanh toán.'),
+          type: FeedbackType.error,
+        );
+      }
     }
-  }
-
-  void _notice(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  @override
-  void dispose() {
-    _statement.dispose();
-    super.dispose();
   }
 
   @override
@@ -145,16 +194,28 @@ class _TeacherApplicationScreenState
                   SizedBox(
                     height: 440,
                     child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text('Không tải được hồ sơ giáo viên.'),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: _load,
-                            child: const Text('Thử lại'),
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              parseApiError(
+                                _error!,
+                                fallback: 'Không tải được hồ sơ giáo viên.',
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 48,
+                              child: FilledButton(
+                                onPressed: _load,
+                                child: const Text('Thử lại'),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -169,6 +230,7 @@ class _TeacherApplicationScreenState
                     decoration: BoxDecoration(
                       color: EditorialColors.secondary,
                       border: Border.all(color: EditorialColors.line),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,10 +254,11 @@ class _TeacherApplicationScreenState
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_canApply) ...[
+                  if (_canApply)
                     Card(
                       elevation: 0,
                       shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(3),
                         side: const BorderSide(color: EditorialColors.line),
                       ),
                       child: Padding(
@@ -214,7 +277,8 @@ class _TeacherApplicationScreenState
                               maxLines: 8,
                               enabled: !_submitting,
                               decoration: const InputDecoration(
-                                hintText: 'Chia sẻ kinh nghiệm giảng dạy hoặc mong muốn của bạn…',
+                                hintText:
+                                    'Chia sẻ kinh nghiệm giảng dạy hoặc mong muốn của bạn…',
                                 border: OutlineInputBorder(),
                                 alignLabelWithHint: true,
                               ),
@@ -234,6 +298,8 @@ class _TeacherApplicationScreenState
                                       ? 'Đang gửi…'
                                       : _status == 'PENDING_PAYMENT'
                                       ? 'Tạo lại QR / thanh toán'
+                                      : _status == 'REJECTED'
+                                      ? 'Nộp lại hồ sơ và thanh toán'
                                       : 'Gửi hồ sơ và thanh toán',
                                 ),
                               ),
@@ -242,8 +308,8 @@ class _TeacherApplicationScreenState
                         ),
                       ),
                     ),
-                  ],
                   if (!_canApply) _processSteps(),
+                  const SizedBox(height: 16),
                   Image.asset(
                     'assets/images/teacher_application/teacher_application.png',
                     height: 210,
@@ -255,36 +321,63 @@ class _TeacherApplicationScreenState
     ),
   );
 
-  bool get _canApply => _status == 'NONE' || _status == 'PENDING_PAYMENT';
-
   Widget _statusCard() {
-    final checkoutUrl = _deepString(_application, 'checkoutUrl');
+    final checkoutUrl = (_application['checkoutUrl'] ?? '').toString().trim();
+    final rejectionReason = (_application['rejectionReason'] ?? '')
+        .toString()
+        .trim();
     final color = switch (_status) {
-      'APPROVED' => Colors.green,
-      'REJECTED' => Colors.red,
-      'PENDING_REVIEW' => Colors.orange,
+      'APPROVED' => EditorialColors.success,
+      'REJECTED' => EditorialColors.danger,
+      'PENDING_REVIEW' => EditorialColors.warning,
       'PENDING_PAYMENT' => Colors.deepOrange,
       _ => EditorialColors.muted,
     };
+
     return Container(
       padding: const EdgeInsets.all(12),
       color: Colors.white,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.circle, size: 12, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _statusLabel(_status),
-              style: TextStyle(color: color, fontWeight: FontWeight.w700),
-            ),
+          Row(
+            children: [
+              Icon(Icons.circle, size: 12, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _statusLabel(_status),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (_status == 'PENDING_PAYMENT' && checkoutUrl.isNotEmpty)
+                IconButton(
+                  tooltip: 'Mở PayOS',
+                  onPressed: () {
+                    _openedCheckout = true;
+                    _openCheckout(checkoutUrl);
+                  },
+                  icon: const Icon(Icons.open_in_browser),
+                ),
+            ],
           ),
-          if (_status == 'PENDING_PAYMENT' && checkoutUrl != null)
-            IconButton(
-              tooltip: 'Mở PayOS',
-              onPressed: () => _openCheckout(checkoutUrl),
-              icon: const Icon(Icons.open_in_browser),
+          if (_status == 'REJECTED' && rejectionReason.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Lý do từ chối: $rejectionReason',
+              style: const TextStyle(color: EditorialColors.danger),
             ),
+          ],
+          if (_application['reviewedAt'] != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Xét duyệt lúc: ${DateTimeUtils.formatDateTime(_application['reviewedAt'])}',
+              style: const TextStyle(
+                fontSize: 12,
+                color: EditorialColors.muted,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -293,6 +386,7 @@ class _TeacherApplicationScreenState
   Widget _processSteps() => Card(
     elevation: 0,
     shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(3),
       side: const BorderSide(color: EditorialColors.line),
     ),
     child: const Padding(
@@ -311,7 +405,7 @@ class _TeacherApplicationScreenState
             '02  Hệ thống xác nhận thanh toán và chuyển hồ sơ đến quản trị viên',
           ),
           SizedBox(height: 8),
-          Text('03  Sau khi được duyệt, bạn có thể bắt đầu giảng dạy'),
+          Text('03  Sau khi được duyệt, bạn có thể bắt đầu tạo lớp và giảng dạy'),
         ],
       ),
     ),

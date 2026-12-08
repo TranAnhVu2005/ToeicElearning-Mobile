@@ -2,13 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_client.dart';
 import '../../../core/theme/editorial_colors.dart';
-import '../data/courses_repository.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/utils/role_utils.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../auth/application/auth_controller.dart';
+import '../data/courses_repository.dart';
 
+/// Màn hình Thư viện đề thi TOEIC: hỗ trợ tìm kiếm từ khóa, lọc theo cấu trúc
+/// (`ALL`/`FULL`/`LISTENING`/`READING`), gói đề (`Tất cả`/`Miễn phí`/`VIP`), sắp xếp và phân trang 10 đề/trang.
 class CoursesScreen extends ConsumerStatefulWidget {
-  const CoursesScreen({super.key});
+  const CoursesScreen({super.key, this.initialCategory, this.initialIsVip});
+
+  final String? initialCategory;
+  final bool? initialIsVip;
 
   @override
   ConsumerState<CoursesScreen> createState() => _CoursesScreenState();
@@ -18,15 +28,29 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
   List<Map<String, dynamic>> _items = [];
   bool _loading = true;
   Object? _error;
-  String _category = 'ALL';
+  late String _category;
+  bool? _isVip;
+  String _sortBy = 'createdAt';
+  String _direction = 'DESC';
   final _search = TextEditingController();
   int _page = 1;
   int _totalPages = 1;
+  int _totalElements = 0;
 
   @override
   void initState() {
     super.initState();
+    const validCategories = {'ALL', 'FULL', 'LISTENING', 'READING'};
+    final initial = (widget.initialCategory ?? 'ALL').toUpperCase();
+    _category = validCategories.contains(initial) ? initial : 'ALL';
+    _isVip = widget.initialIsVip;
     _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -35,34 +59,54 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
       _error = null;
     });
     try {
-      final result = await ref.read(coursesRepositoryProvider).catalog(
-        page: _page,
-        size: 10,
-        category: _category,
-        keyword: _search.text.trim(),
-      );
-      _items = (result['content'] as List? ?? const [])
-          .whereType<Map>()
-          .map(Map<String, dynamic>.from)
-          .toList();
-      _page = (result['pageNumber'] as num?)?.toInt() ?? _page;
-      _totalPages = (result['totalPages'] as num?)?.toInt() ?? 1;
+      final ApiPage result = await ref
+          .read(coursesRepositoryProvider)
+          .catalog(
+            page: _page,
+            size: 10,
+            category: _category,
+            isVip: _isVip,
+            keyword: _search.text.trim(),
+            sortBy: _sortBy,
+            direction: _direction,
+          );
+      _items = result.content;
+      _page = result.pageNumber;
+      _totalPages = result.totalPages;
+      _totalElements = result.totalElements;
     } catch (error) {
       _error = error;
     }
     if (mounted) setState(() => _loading = false);
   }
 
+  void _resetFilters() {
+    _search.clear();
+    setState(() {
+      _category = 'ALL';
+      _isVip = null;
+      _sortBy = 'createdAt';
+      _direction = 'DESC';
+      _page = 1;
+    });
+    _load();
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Thư viện đề thi TOEIC')),
-    body: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
+  Widget build(BuildContext context) {
+    final isAdmin = RoleUtils.isAdmin(
+      ref.watch(authControllerProvider).valueOrNull,
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Thư viện đề thi TOEIC')),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
             SizedBox(
               height: 148,
               child: Stack(
@@ -95,6 +139,35 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 ],
               ),
             ),
+            if (isAdmin)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: FilledButton.icon(
+                          onPressed: () => context.push('/admin/tests/new'),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Soạn đề mới'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go('/admin/tests'),
+                          icon: const Icon(Icons.settings_outlined),
+                          label: const Text('Quản trị đề'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
               child: TextField(
@@ -107,14 +180,33 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 decoration: InputDecoration(
                   hintText: 'Tìm kiếm theo tên đề thi...',
                   prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    tooltip: 'Tìm kiếm',
-                    onPressed: _load,
-                    icon: const Icon(Icons.arrow_forward),
+                  suffixIcon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_search.text.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Xóa từ khóa',
+                          onPressed: () {
+                            _search.clear();
+                            setState(() => _page = 1);
+                            _load();
+                          },
+                          icon: const Icon(Icons.clear),
+                        ),
+                      IconButton(
+                        tooltip: 'Tìm kiếm',
+                        onPressed: () {
+                          setState(() => _page = 1);
+                          _load();
+                        },
+                        icon: const Icon(Icons.arrow_forward),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
+            // Bộ lọc cấu trúc đề thi
             SizedBox(
               height: 52,
               child: ListView(
@@ -125,8 +217,8 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 scrollDirection: Axis.horizontal,
                 children: [
                   for (final entry in const [
-                    ('ALL', 'Tất cả'),
-                    ('FULL', 'Full Test'),
+                    ('ALL', 'Tất cả cấu trúc'),
+                    ('FULL', 'Full Test (200 câu)'),
                     ('LISTENING', 'Listening'),
                     ('READING', 'Reading'),
                   ])
@@ -147,6 +239,73 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 ],
               ),
             ),
+            // Bộ lọc gói đề (Miễn phí / VIP) và sắp xếp
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<bool?>(
+                      initialValue: _isVip,
+                      decoration: const InputDecoration(
+                        labelText: 'Gói đề',
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: null, child: Text('Tất cả')),
+                        DropdownMenuItem(value: false, child: Text('Miễn phí')),
+                        DropdownMenuItem(value: true, child: Text('Đề VIP')),
+                      ],
+                      onChanged: (value) {
+                        setState(() {
+                          _isVip = value;
+                          _page = 1;
+                        });
+                        _load();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: '$_sortBy:$_direction',
+                      decoration: const InputDecoration(
+                        labelText: 'Sắp xếp',
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'createdAt:DESC',
+                          child: Text('Mới nhất'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'createdAt:ASC',
+                          child: Text('Cũ nhất'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'titleTest:ASC',
+                          child: Text('Tên A - Z'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'titleTest:DESC',
+                          child: Text('Tên Z - A'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        final parts = value.split(':');
+                        setState(() {
+                          _sortBy = parts[0];
+                          _direction = parts[1];
+                          _page = 1;
+                        });
+                        _load();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
             if (_loading)
               const SizedBox(
                 height: 240,
@@ -156,30 +315,60 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
               SizedBox(
                 height: 240,
                 child: ErrorView(
-                  message: 'Không tải được danh sách đề thi. Kiểm tra kết nối backend rồi thử lại.',
+                  message: parseApiError(
+                    _error!,
+                    fallback: 'Không tải được danh sách đề thi.',
+                  ),
                   onRetry: _load,
                 ),
               )
             else if (_items.isEmpty)
-              const SizedBox(
-                height: 240,
-                child: EmptyView(message: 'Không tìm thấy đề thi phù hợp.'),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    const EmptyView(message: 'Không tìm thấy đề thi phù hợp.'),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 48,
+                      child: OutlinedButton(
+                        onPressed: _resetFilters,
+                        child: const Text('Đặt lại bộ lọc'),
+                      ),
+                    ),
+                  ],
+                ),
               )
             else ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Text(
-                  'Tìm thấy ${_items.length} bộ đề thi',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    color: EditorialColors.muted,
-                  ),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Tìm thấy $_totalElements bộ đề thi',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: EditorialColors.muted,
+                      ),
+                    ),
+                    if (_category != 'ALL' ||
+                        _isVip != null ||
+                        _search.text.isNotEmpty)
+                      TextButton(
+                        onPressed: _resetFilters,
+                        child: const Text('Đặt lại'),
+                      ),
+                  ],
                 ),
               ),
               for (final item in _items) _ExamCard(item: item),
               if (_totalPages > 1)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -188,7 +377,10 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                         child: OutlinedButton(
                           onPressed: _page <= 1 || _loading
                               ? null
-                              : () { setState(() => _page--); _load(); },
+                              : () {
+                                  setState(() => _page--);
+                                  _load();
+                                },
                           child: const Text('Trước'),
                         ),
                       ),
@@ -198,7 +390,10 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                         child: OutlinedButton(
                           onPressed: _page >= _totalPages || _loading
                               ? null
-                              : () { setState(() => _page++); _load(); },
+                              : () {
+                                  setState(() => _page++);
+                                  _load();
+                                },
                           child: const Text('Tiếp'),
                         ),
                       ),
@@ -211,6 +406,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
       ),
     ),
   );
+  }
 }
 
 class _ExamCard extends StatelessWidget {
@@ -220,9 +416,12 @@ class _ExamCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final title = (item['titleTest'] ?? 'Đề thi TOEIC').toString();
-    final cover = item['coverImageUrl'] as String?;
+    final cover = (item['coverImageUrl'] ?? '').toString().trim();
     final vip = item['isVip'] == true;
-    final price = item['vipPriceVnd'];
+    final price = item['vipPriceVnd'] != null
+        ? DateTimeUtils.formatVnd(item['vipPriceVnd'])
+        : '';
+
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       color: EditorialColors.surface,
@@ -241,7 +440,7 @@ class _ExamCard extends StatelessWidget {
               height: 104,
               clipBehavior: Clip.antiAlias,
               decoration: const BoxDecoration(color: EditorialColors.secondary),
-              child: cover == null || cover.isEmpty
+              child: cover.isEmpty
                   ? const Center(
                       child: Text(
                         'Chưa có ảnh',
@@ -273,13 +472,13 @@ class _ExamCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '▱ Đề TOEIC  ·  ${item['durationMinutes'] ?? 120} phút',
+                    'Đề TOEIC  ·  ${item['durationMinutes'] ?? 120} phút',
                     style: const TextStyle(
                       fontSize: 12,
                       color: EditorialColors.muted,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
                     title,
                     maxLines: 2,
@@ -290,11 +489,9 @@ class _ExamCard extends StatelessWidget {
                       color: EditorialColors.primary,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   Text(
-                    vip
-                        ? 'VIP${price == null ? '' : ' · $price đ'}'
-                        : 'MIỄN PHÍ',
+                    vip ? 'VIP${price.isEmpty ? '' : ' · $price'}' : 'MIỄN PHÍ',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -313,9 +510,9 @@ class _ExamCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   SizedBox(
-                    height: 40,
-                      child: FilledButton(
-                        onPressed: () => context.push('/courses/${item['id']}'),
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () => context.push('/courses/${item['id']}'),
                       child: const Text('Chi tiết đề  ›'),
                     ),
                   ),

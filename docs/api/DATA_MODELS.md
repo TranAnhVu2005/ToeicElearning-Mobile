@@ -53,6 +53,54 @@
 
 ---
 
-## 4. Điểm cần lưu ý khi parse JSON trên Flutter
+## 4. Schema Request DTO cho trình soạn đề (`TestBuilder`)
+- **`CreateTestRequest`** (dùng cho `POST /api/exam/create`, `PUT /api/exam/update/{testID}`, `POST/PUT /api/exam/classrooms/{classroomId}/tests`):
+  ```json
+  {
+    "titleTest": "ETS TOEIC 2026 - TEST 01",
+    "coverImageUrl": "https://res.cloudinary.com/.../cover.jpg",
+    "clearCoverImage": false,
+    "status": "DRAFT | PUBLISHED",
+    "isVip": false,
+    "vipPriceVnd": 199000,
+    "parts": [
+      {
+        "partNumber": 1,
+        "contextQuestions": [
+          {
+            "orderIndex": 1,
+            "audioUrl": "...",
+            "audioPublicId": "...",
+            "audioFormat": "mp3",
+            "audioDeliveryType": "authenticated",
+            "imageUrl": "...",
+            "imagePublicId": "...",
+            "imageFormat": "jpg",
+            "imageDeliveryType": "authenticated",
+            "paragraph": "...",
+            "transcript": "...",
+            "translation": "...",
+            "questions": [
+              {
+                "questionNumber": 1,
+                "questionContent": "...",
+                "optionA": "...",
+                "optionB": "...",
+                "optionC": "...",
+                "optionD": "...",
+                "correctAnswer": "A",
+                "explanation": "..."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+  ```
+- **`TestMetadataRequest`** (dùng cho `PATCH /api/exam/update/{testID}/metadata`):
+  `{ "titleTest": "...", "coverImageUrl": "...", "clearCoverImage": false, "status": "PUBLISHED", "isVip": true, "vipPriceVnd": 199000 }`
+
+## 5. Điểm cần lưu ý khi parse JSON trên Flutter
 - Các trường ngày giờ từ backend (`LocalDateTime`) **không kèm timezone offset** (ví dụ `"2026-12-07T19:30:00"`), luôn hiểu theo múi giờ **`Asia/Ho_Chi_Minh` (UTC+7)**.
 - Các boolean có tiền tố `is...` như `isLocked`, `isVip`, `isFirst`, `isLast`, `isRead`, `isLate` cần kiểm tra tên key JSON khớp đúng DTO (backend đã gắn `@JsonProperty("isLocked")` ở các DTO Admin/User).

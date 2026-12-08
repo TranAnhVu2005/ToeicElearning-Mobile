@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+/// Bảng màu chuẩn của hệ thiết kế Light Editorial.
 abstract final class EditorialColors {
   static const primary = Color(0xFF111111);
   static const text = Color(0xFF111827);

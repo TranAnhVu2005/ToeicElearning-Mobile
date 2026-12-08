@@ -1,7 +1,8 @@
 import '../../../core/network/dio_client.dart';
 import '../../../core/storage/secure_token_storage.dart';
 
-/// Authentication and current-session operations only.
+/// Repository xử lý các thao tác xác thực (đăng nhập, đăng ký, Google OAuth),
+/// đọc hồ sơ người dùng hiện tại và gửi nhịp tim trực tuyến (`presence`).
 class AuthRepository {
   AuthRepository(this._client, this._storage);
 
@@ -10,7 +11,7 @@ class AuthRepository {
 
   Future<Map<String, dynamic>> login(String identifier, String password) =>
       _authenticate('/auth/login', {
-        'identifier': identifier,
+        'emailOrPhone': identifier,
         'userPassword': password,
       });
 
@@ -34,17 +35,17 @@ class AuthRepository {
     return data;
   }
 
+  /// Lấy thông tin chi tiết tài khoản đang đăng nhập từ `/api/user/me`.
   Future<Map<String, dynamic>> me() async =>
       _mapData((await _client.dio.get('/user/me')).data);
 
+  /// Gửi nhịp tim xác nhận đang trực tuyến tới `/api/user/presence`.
   Future<void> presence() async {
-    await _client.dio.post('/user/presence');
+    await _client.dio.post('/user/presence', data: const {});
   }
 
   static Map<String, dynamic> _mapData(dynamic value) {
-    final data = value is Map && value['data'] is Map
-        ? value['data']
-        : value;
+    final data = value is Map && value['data'] is Map ? value['data'] : value;
     if (data is Map) return Map<String, dynamic>.from(data);
     throw const FormatException('Phản hồi API không hợp lệ.');
   }

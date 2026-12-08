@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'editorial_colors.dart';
 import 'editorial_typography.dart';
 
+/// Chủ đề Light Editorial dùng chung cho toàn bộ ứng dụng Flutter.
 abstract final class EditorialTheme {
   static ThemeData get light {
     final scheme = ColorScheme.fromSeed(

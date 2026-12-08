@@ -1,6 +1,6 @@
 {
   "post_auth_login_request": {
-    "identifier": "student.demo@example.com",
+    "emailOrPhone": "student.demo@example.com",
     "userPassword": "********"
   },
   "post_auth_login_response": {

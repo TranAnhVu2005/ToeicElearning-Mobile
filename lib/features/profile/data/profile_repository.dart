@@ -8,6 +8,7 @@ final profileRepositoryProvider = Provider(
   (ref) => ProfileRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository cập nhật hồ sơ cá nhân, ảnh đại diện và đổi/đặt mật khẩu.
 class ProfileRepository {
   const ProfileRepository(this._api);
   final ApiClient _api;

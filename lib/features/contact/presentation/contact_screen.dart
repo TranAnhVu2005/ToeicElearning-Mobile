@@ -3,52 +3,63 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 
+/// Màn hình Liên hệ & Hỗ trợ: hiển thị kênh điện thoại/Zalo, Email, địa chỉ cơ sở
+/// và trạng thái khung giờ hỗ trợ trực tiếp theo múi giờ Việt Nam (UTC+7).
 class ContactScreen extends StatelessWidget {
   const ContactScreen({super.key});
 
   static const _phone = '0359906510';
   static const _email = 'trananhvu314159@gmail.com';
+  static const _address =
+      'Khu II, Đường 3/2, Phường Xuân Khánh, Quận Ninh Kiều, TP. Cần Thơ';
 
   Future<void> _copy(BuildContext context, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
     if (context.mounted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Đã sao chép.')));
+      AppFeedback.toast(
+        context,
+        'Đã sao chép thông tin liên hệ.',
+        type: FeedbackType.success,
+      );
     }
   }
 
   Future<void> _open(BuildContext context, Uri uri) async {
     final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Không thể mở ứng dụng tương ứng.')),
+      AppFeedback.toast(
+        context,
+        'Không thể mở ứng dụng tương ứng trên thiết bị.',
+        type: FeedbackType.warning,
       );
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Liên hệ')),
-    body: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {},
+  Widget build(BuildContext context) {
+    final inHours = DateTimeUtils.isWithinSupportHours();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Liên hệ')),
+      body: SafeArea(
         child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
           children: [
             Container(
               height: 180,
               decoration: BoxDecoration(
                 image: const DecorationImage(
-                  image: AssetImage('assets/images/courses/courses_library.jpg'),
+                  image: AssetImage(
+                    'assets/images/courses/courses_library.jpg',
+                  ),
                   fit: BoxFit.cover,
                 ),
                 border: Border.all(color: EditorialColors.line),
               ),
               child: ColoredBox(
-                color: Colors.white.withValues(alpha: .62),
+                color: Colors.white.withValues(alpha: .72),
                 child: const Padding(
                   padding: EdgeInsets.all(20),
                   child: Column(
@@ -73,22 +84,74 @@ class ContactScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: EditorialColors.surface,
+                border: Border.all(color: EditorialColors.line),
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    inHours
+                        ? Icons.schedule_outlined
+                        : Icons.nights_stay_outlined,
+                    color: inHours
+                        ? EditorialColors.success
+                        : EditorialColors.warning,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          inHours
+                              ? 'Đang trong giờ hỗ trợ trực tuyến (08:00 – 21:00, UTC+7)'
+                              : 'Ngoài giờ hỗ trợ trực tuyến (08:00 – 21:00, UTC+7)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: inHours
+                                ? EditorialColors.success
+                                : EditorialColors.warning,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const Text(
+                          'Địa chỉ: $_address',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: EditorialColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 16),
             _ContactCard(
               image: 'assets/images/contact/contact_zalo.png',
               heading: 'ĐIỆN THOẠI / ZALO TRỰC TIẾP',
               value: '0359 906 510',
-              detail: 'Khi bạn có vấn đề khẩn cấp cần xử lý, hãy liên hệ ngay với chúng tôi.',
+              detail:
+                  'Khi bạn có vấn đề khẩn cấp cần xử lý, hãy liên hệ ngay với chúng tôi.',
               actionLabel: 'Gọi ngay 0359 906 510',
               onTap: () => _open(context, Uri(scheme: 'tel', path: _phone)),
               onCopy: () => _copy(context, _phone),
+              onZalo: () =>
+                  _open(context, Uri.parse('https://zalo.me/$_phone')),
             ),
             const SizedBox(height: 12),
             _ContactCard(
               image: 'assets/images/contact/contact_email.png',
               heading: 'HỘP THƯ ĐIỆN TỬ',
               value: _email,
-              detail: 'Tiếp nhận góp ý nội dung đề thi, đề xuất tính năng và trao đổi về hồ sơ giáo viên.',
+              detail:
+                  'Tiếp nhận góp ý nội dung đề thi, đề xuất tính năng và trao đổi về hồ sơ giáo viên.',
               actionLabel: 'Gửi email hỗ trợ',
               onTap: () => _open(context, Uri(scheme: 'mailto', path: _email)),
               onCopy: () => _copy(context, _email),
@@ -111,12 +174,14 @@ class ContactScreen extends StatelessWidget {
             const _SupportItem(
               number: '02',
               title: 'Hỗ trợ tài khoản, lớp học và giao dịch PayOS',
-              detail: 'Cung cấp email đăng nhập hoặc mã đơn hàng PayOS một cách chính xác.',
+              detail:
+                  'Cung cấp email đăng nhập hoặc mã đơn hàng PayOS một cách chính xác.',
             ),
             const _SupportItem(
               number: '03',
               title: 'Góp ý trải nghiệm phòng thi & tính năng mới',
-              detail: 'Mọi đóng góp về giao diện làm bài, tốc độ phát audio hoặc tính năng ôn tập đều được ghi nhận.',
+              detail:
+                  'Mọi đóng góp về giao diện làm bài, tốc độ phát audio hoặc tính năng ôn tập đều được ghi nhận.',
             ),
             const SizedBox(height: 12),
             ClipRRect(
@@ -130,8 +195,8 @@ class ContactScreen extends StatelessWidget {
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _ContactCard extends StatelessWidget {
@@ -143,7 +208,9 @@ class _ContactCard extends StatelessWidget {
     required this.actionLabel,
     required this.onTap,
     required this.onCopy,
+    this.onZalo,
   });
+
   final String image;
   final String heading;
   final String value;
@@ -151,6 +218,7 @@ class _ContactCard extends StatelessWidget {
   final String actionLabel;
   final VoidCallback onTap;
   final VoidCallback onCopy;
+  final VoidCallback? onZalo;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -224,14 +292,11 @@ class _ContactCard extends StatelessWidget {
                   icon: const Icon(Icons.copy_outlined),
                 ),
               ),
-              if (heading.contains('ZALO'))
+              if (onZalo != null)
                 SizedBox(
                   height: 48,
                   child: OutlinedButton.icon(
-                    onPressed: () => launchUrl(
-                      Uri.parse('https://zalo.me/${ContactScreen._phone}'),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: onZalo,
                     icon: const Icon(Icons.chat_bubble_outline),
                     label: const Text('Mở Zalo'),
                   ),
@@ -253,6 +318,7 @@ class _SupportItem extends StatelessWidget {
   final String number;
   final String title;
   final String detail;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),

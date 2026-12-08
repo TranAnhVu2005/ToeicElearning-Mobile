@@ -15,7 +15,7 @@
 - **Trạng thái:** Loading skeleton khi tải đề nổi bật; rỗng/lỗi có thông báo gọn và nút thử lại.
 
 ### 1.2. `CoursesPage` (`/courses`) — `frontend/src/pages/CoursesPage.jsx`
-- **Thành phần:** Ô tìm kiếm từ khóa (`keyWord`), 4 chip lọc danh mục (`Tất cả` `ALL`, `Full Test (200 câu)` `FULL`, `Listening` `LISTENING`, `Reading` `READING`), danh sách thẻ đề (10 đề/trang, hiển thị ảnh bìa hoặc `"Chưa có ảnh"`, nhãn `VIP · <giá> đ` / `Miễn phí`), thanh phân trang `Pagination`.
+- **Thành phần:** Ô tìm kiếm từ khóa (`keyWord`), 4 chip lọc danh mục (`Tất cả` `ALL`, `Full Test (200 câu)` `FULL`, `Listening` `LISTENING`, `Reading` `READING`), bộ lọc gói đề (`isVip`: Tất cả / Miễn phí / Đề VIP) và sắp xếp (`createdAt`, `titleTest`), danh sách thẻ đề (10 đề/trang, hiển thị ảnh bìa hoặc `"Chưa có ảnh"`, nhãn `VIP · <giá> đ` / `Miễn phí`), thanh phân trang `Pagination`.
 - **Trạng thái:** Loading; Empty `"Không tìm thấy đề thi phù hợp."`; Error kèm nút `"Thử lại"`.
 
 ### 1.3. `CourseDetailPage` (`/courses/:testId`) — `frontend/src/pages/CourseDetailPage.jsx`
@@ -27,7 +27,7 @@
 - **Khu vực phụ (khi đã đăng nhập):** Bảng lịch sử làm bài của riêng đề này (số điểm Nghe/Đọc, link sang `/results/:resultId`).
 
 ### 1.4. `LoginPage` (`/login`) — `frontend/src/pages/LoginPage.jsx`
-- **Form:** `identifier` (Email hoặc Số điện thoại, bắt buộc), `userPassword` (Mật khẩu, bắt buộc, có nút hiện/ẩn mật khẩu).
+- **Form:** `emailOrPhone` (Email hoặc Số điện thoại, bắt buộc), `userPassword` (Mật khẩu, bắt buộc, có nút hiện/ẩn mật khẩu).
 - **Nút:** `"Đăng nhập"` (`POST /api/auth/login`), nút `"Đăng nhập bằng Google"` (`POST /api/auth/google`), link `"Đăng ký ngay"` → `/register`.
 - **Thông báo đặc biệt:** Nếu URL có `?locked=true` hoặc API trả mã `2009`, hiện banner cảnh báo đỏ: `"Tài khoản của bạn đã bị khóa, vui lòng liên hệ quản trị viên"`.
 
@@ -108,7 +108,7 @@
   - Nút `"Tạo lớp học mới"` (chỉ hiện với `ROLE_TEACHER`: nhập `className` ≤ 120, `description` ≤ 2000).
   - Thẻ lớp học hiển thị banner (`bannerUrl` hoặc 1 trong 8 `themeColor`), tên lớp, tên giáo viên, sĩ số, trạng thái thành viên (`APPROVED` / `PENDING`).
 - **Màn hình chi tiết lớp (4 Tab):**
-  1. **Bảng tin (`Stream`):** Banner lớp (GV có nút `"Tùy chỉnh giao diện"` chọn 8 màu hoặc ảnh bìa mẫu/upload, nút `"Chỉnh sửa lớp"`, mã lớp `joinCode` + nút copy + `"Đổi mã lớp"`), Hộp `"Sắp đến hạn"`, form đăng thông báo bảng tin (GV, gửi kèm Gmail).
+  1. **Bảng tin (`Stream`):** Banner lớp (GV có nút `"Tùy chỉnh giao diện"` chọn 8 màu hoặc ảnh bìa mẫu/upload, nút `"Chỉnh sửa lớp"`, mã lớp `joinCode` + nút copy + `"Đổi mã lớp"`), Hộp `"Sắp đến hạn"`, form đăng thông báo bảng tin (GV, gửi thông báo tới Hộp thư Thông báo in-app và Gmail học viên; backend không có bảng lưu riêng feed bảng tin).
   2. **Bài tập trên lớp (`Classwork`):**
      - Khu **Tài liệu học tập**: GV tải PDF (≤ 10 MiB), xem dung lượng đã dùng/512 MiB; HV & GV bấm **"Xem trước PDF"** (stream `/preview`) hoặc **"Tải về"** (signed URL 5p); GV có nút xóa (xác nhận).
      - Khu **Bài tập**: GV bấm `"Giao bài tập"` (chọn Đề thi assignable hoặc upload PDF riêng, đặt `deadline` + `latePolicy`), sửa hạn nộp, xóa bài tập, hoặc bấm `"Quản lý đề riêng lớp"` (mở `TestManagementPage` nhúng). HV bấm `"Làm bài"` (nếu là đề TOEIC) hoặc `"Nộp bài PDF"` / `"Nộp lại PDF"` (≤ 10 MiB + `note`).

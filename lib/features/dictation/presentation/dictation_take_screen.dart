@@ -1,20 +1,22 @@
-// ignore_for_file: curly_braces_in_flow_control_structures
-
 import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/theme/editorial_typography.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/dictation_repository.dart';
 
+/// Lớp bảo vệ route Dictation: yêu cầu đăng nhập trước khi gọi `GET /api/exam/{testId}/dictation`.
 class DictationAuthGuard extends ConsumerWidget {
   const DictationAuthGuard({super.key, required this.child});
   final Widget child;
@@ -41,14 +43,23 @@ class DictationAuthGuard extends ConsumerWidget {
   }
 }
 
+/// Màn hình Nghe chép chính tả (Dictation) cho Part 1–4:
+/// - Phát audio với tốc độ 0.5×–2.0×, thanh kéo tiến độ, tua ±3 giây và lặp đoạn.
+/// - Chia transcript theo từng vế câu (bảo vệ tên viết tắt và ký hiệu người nói `W-Am:`, `M-Br:`, ...).
+/// - So sánh theo từng vế bằng LCS, ẩn kết quả khi chạm/gõ vào ô nhập liệu, hỗ trợ bỏ qua vế,
+///   hiện đáp án vế/toàn bộ, xem bản dịch và lưu nháp cục bộ trên thiết bị.
 class DictationTakeScreen extends ConsumerStatefulWidget {
   const DictationTakeScreen({
     super.key,
     required this.testId,
     this.partNumbers,
+    this.initialSpeed,
   });
+
   final String testId;
   final List<int>? partNumbers;
+  final double? initialSpeed;
+
   @override
   ConsumerState<DictationTakeScreen> createState() =>
       _DictationTakeScreenState();
@@ -57,29 +68,50 @@ class DictationTakeScreen extends ConsumerStatefulWidget {
 class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
   final AudioPlayer _player = AudioPlayer();
   final TextEditingController _answer = TextEditingController();
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration?>? _durSub;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+
   List<Map<String, dynamic>> _items = [];
   final Map<int, Map<int, String>> _draftAnswers = {};
   final Map<int, int> _draftPositions = {};
   SharedPreferences? _prefs;
-  int _itemIndex = 0, _clauseIndex = 0;
-  double _speed = 1;
-  bool _loading = true, _loop = false, _checked = false;
+
+  int _itemIndex = 0;
+  int _clauseIndex = 0;
+  late double _speed;
+  bool _loading = true;
+  bool _loop = false;
+  bool _checked = false;
+  bool _revealClause = false;
+  bool _revealFull = false;
+  bool _showTranslation = false;
   Object? _error;
 
   String get _draftKey => 'dictation_draft_${widget.testId}';
   Map<String, dynamic> get _item => _items.isEmpty ? {} : _items[_itemIndex];
   String get _transcript => (_item['transcript'] ?? '').toString();
+  String get _translation => (_item['translation'] ?? '').toString().trim();
   List<String> get _clauses => splitDictationClauses(_transcript);
-  String get _clause => _clauses.isEmpty
-      ? ''
-      : _clauses[_clauseIndex.clamp(0, _clauses.length - 1).toInt()];
-  String get _audioUrl =>
-      (_item['audioUrl'] ?? _item['audio'] ?? _item['audioLink'] ?? '')
-          .toString();
+  int get _safeClauseIndex =>
+      _clauses.isEmpty ? 0 : _clauseIndex.clamp(0, _clauses.length - 1);
+  String get _clause => _clauses.isEmpty ? '' : _clauses[_safeClauseIndex];
+  String get _audioUrl => (_item['audioUrl'] ?? '').toString().trim();
 
   @override
   void initState() {
     super.initState();
+    const validSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    _speed = validSpeeds.contains(widget.initialSpeed)
+        ? widget.initialSpeed!
+        : 1.0;
+    _posSub = _player.positionStream.listen((p) {
+      if (mounted) setState(() => _position = p);
+    });
+    _durSub = _player.durationStream.listen((d) {
+      if (mounted && d != null) setState(() => _duration = d);
+    });
     _load();
   }
 
@@ -90,112 +122,96 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     });
     try {
       _prefs = await SharedPreferences.getInstance();
-      final data = await ref.read(dictationRepositoryProvider).getDictation(widget.testId);
-      _items = _flattenDictation(data);
-      if (_items.isEmpty)
+      final data = await ref
+          .read(dictationRepositoryProvider)
+          .getDictation(widget.testId);
+      _items = _parseDictationContexts(data);
+      if (_items.isEmpty) {
         throw const FormatException(
-          'Đề thi chưa có nội dung nghe chép chính tả.',
+          'Đề thi chưa có nội dung nghe chép chính tả cho lựa chọn này.',
         );
+      }
       _restoreDraft();
+      if (_audioUrl.isNotEmpty) {
+        unawaited(_setAudio(_audioUrl));
+      }
     } catch (e) {
       _error = e;
     }
     if (mounted) setState(() => _loading = false);
   }
 
-  List<Map<String, dynamic>> _flattenDictation(Map<String, dynamic> root) {
-    final found = <Map<String, dynamic>>[];
-    void walk(dynamic value, {int? inheritedPart, String? inheritedAudio}) {
-      if (value is List) {
-        for (final child in value) {
-          walk(
-            child,
-            inheritedPart: inheritedPart,
-            inheritedAudio: inheritedAudio,
-          );
-        }
-      } else if (value is Map) {
-        final map = Map<String, dynamic>.from(value);
-        final part =
-            int.tryParse(
-              '${map['partNumber'] ?? map['partId'] ?? inheritedPart ?? ''}',
-            ) ??
-            inheritedPart;
-        final audio =
-            (map['audioUrl'] ??
-                    map['audioLink'] ??
-                    map['audio'] ??
-                    inheritedAudio)
-                ?.toString();
-        final transcript = map['transcript']?.toString();
-        if (transcript != null && transcript.trim().isNotEmpty) {
-          found.add({...map, 'partNumber': part, 'audioUrl': audio});
-          return;
-        }
-        for (final entry in map.entries) {
-          if (entry.value is Map || entry.value is List) {
-            walk(entry.value, inheritedPart: part, inheritedAudio: audio);
-          }
-        }
-      }
-    }
+  /// Trích xuất danh sách context Listening từ `DictationResponseDTO.contexts`.
+  List<Map<String, dynamic>> _parseDictationContexts(
+    Map<String, dynamic> root,
+  ) {
+    final rawContexts = root['contexts'];
+    if (rawContexts is! List) return const [];
+    final selectedParts = widget.partNumbers?.toSet();
 
-    walk(root);
-    final unique = <String, Map<String, dynamic>>{};
-    for (final row in found) {
-      final key =
-          '${row['questionId'] ?? row['id'] ?? row['questionNumber'] ?? unique.length}:${row['transcript']}';
-      unique.putIfAbsent(key, () => row);
-    }
-    return unique.values.where((row) {
-      final part = int.tryParse('${row['partNumber'] ?? ''}');
-      return (part == null || (part >= 1 && part <= 4)) &&
-          (widget.partNumbers == null ||
-              part == null ||
-              widget.partNumbers!.contains(part));
-    }).toList();
+    return rawContexts
+        .whereType<Map>()
+        .map(Map<String, dynamic>.from)
+        .where((ctx) {
+          final part = (ctx['partNumber'] as num?)?.toInt();
+          final transcript = (ctx['transcript'] ?? '').toString().trim();
+          if (transcript.isEmpty) return false;
+          if (part != null && (part < 1 || part > 4)) return false;
+          if (selectedParts != null &&
+              part != null &&
+              !selectedParts.contains(part)) {
+            return false;
+          }
+          return true;
+        })
+        .toList();
   }
 
   void _restoreDraft() {
     final raw = _prefs?.getString(_draftKey);
-    if (raw == null) return;
-    final saved = jsonDecode(raw);
-    if (saved is! Map) return;
-    final itemDrafts = saved['items'];
-    if (itemDrafts is Map) {
-      for (final entry in itemDrafts.entries) {
-        final item = int.tryParse(entry.key.toString());
-        if (item == null || entry.value is! Map) continue;
-        final draft = Map<String, dynamic>.from(entry.value as Map);
-        _draftPositions[item] = (draft['clauseIndex'] as num?)?.toInt() ?? 0;
-        final clauses = draft['answers'];
-        if (clauses is Map) {
-          _draftAnswers[item] = {
-            for (final answer in clauses.entries)
-              if (int.tryParse(answer.key.toString()) != null)
-                int.parse(answer.key.toString()): answer.value.toString(),
-          };
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final saved = jsonDecode(raw);
+      if (saved is! Map) return;
+      final itemDrafts = saved['items'];
+      if (itemDrafts is Map) {
+        for (final entry in itemDrafts.entries) {
+          final item = int.tryParse(entry.key.toString());
+          if (item == null || entry.value is! Map) continue;
+          final draft = Map<String, dynamic>.from(entry.value as Map);
+          _draftPositions[item] = (draft['clauseIndex'] as num?)?.toInt() ?? 0;
+          final clauses = draft['answers'];
+          if (clauses is Map) {
+            _draftAnswers[item] = {
+              for (final answer in clauses.entries)
+                if (int.tryParse(answer.key.toString()) != null)
+                  int.parse(answer.key.toString()): answer.value.toString(),
+            };
+          }
         }
       }
+      _itemIndex = ((saved['itemIndex'] as num?)?.toInt() ?? 0).clamp(
+        0,
+        _items.length - 1,
+      );
+      final rawClause =
+          _draftPositions[_itemIndex] ??
+          (saved['clauseIndex'] as num?)?.toInt() ??
+          0;
+      _clauseIndex = _clauses.isEmpty
+          ? 0
+          : rawClause.clamp(0, _clauses.length - 1);
+      final itemDraft = _draftAnswers[_itemIndex] ?? {};
+      _answer.text = itemDraft[_clauseIndex] ?? '';
+    } catch (_) {
+      // Bỏ qua bản nháp bị lỗi định dạng JSON để không làm hỏng màn hình.
     }
-    _itemIndex =
-        (saved['itemIndex'] as num?)
-            ?.toInt()
-            .clamp(0, _items.length - 1)
-            .toInt() ??
-        0;
-    final itemDraft = _draftAnswers[_itemIndex] ?? {};
-    _clauseIndex =
-        _draftPositions[_itemIndex] ??
-        (saved['clauseIndex'] as num?)?.toInt() ??
-        0;
-    _answer.text = itemDraft[_clauseIndex] ?? (saved['text'] ?? '').toString();
   }
 
   Future<void> _saveDraft() async {
-    _draftAnswers.putIfAbsent(_itemIndex, () => {})[_clauseIndex] =
+    _draftAnswers.putIfAbsent(_itemIndex, () => {})[_safeClauseIndex] =
         _answer.text;
-    _draftPositions[_itemIndex] = _clauseIndex;
+    _draftPositions[_itemIndex] = _safeClauseIndex;
     await _prefs?.setString(
       _draftKey,
       jsonEncode({
@@ -215,7 +231,11 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
   }
 
   void _onTextChanged(String _) {
-    setState(() => _checked = false);
+    if (_checked) {
+      setState(() => _checked = false);
+    } else {
+      setState(() {});
+    }
     unawaited(_saveDraft());
   }
 
@@ -223,22 +243,21 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
 
   Future<void> _skipClause() async {
     await _saveDraft();
-    if (_clauseIndex + 1 < _clauses.length) {
+    if (_safeClauseIndex + 1 < _clauses.length) {
       setState(() {
-        _clauseIndex++;
-        _answer.clear();
+        _clauseIndex = _safeClauseIndex + 1;
+        _answer.text = _draftAnswers[_itemIndex]?[_clauseIndex] ?? '';
         _checked = false;
+        _revealClause = false;
       });
     } else if (_itemIndex + 1 < _items.length) {
       await _selectItem(_itemIndex + 1);
     } else {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Bạn đã hoàn thành các câu dictation trong lựa chọn này.',
-            ),
-          ),
+        AppFeedback.toast(
+          context,
+          'Bạn đã hoàn thành toàn bộ các đoạn nghe trong lựa chọn này.',
+          type: FeedbackType.success,
         );
       }
       return;
@@ -250,9 +269,15 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     await _saveDraft();
     setState(() {
       _itemIndex = index;
-      _clauseIndex = _draftPositions[index] ?? 0;
+      final restored = _draftPositions[index] ?? 0;
+      _clauseIndex = _clauses.isEmpty
+          ? 0
+          : restored.clamp(0, _clauses.length - 1);
       _answer.text = _draftAnswers[index]?[_clauseIndex] ?? '';
       _checked = false;
+      _revealClause = false;
+      _revealFull = false;
+      _showTranslation = false;
     });
     await _saveDraft();
     if (_audioUrl.isNotEmpty) await _setAudio(_audioUrl);
@@ -262,10 +287,14 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     try {
       await _player.setUrl(url);
       await _player.setSpeed(_speed);
-    } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Không tải được audio: $e')));
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Không tải được tệp âm thanh.',
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 
@@ -278,10 +307,14 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
       } else {
         await _player.play();
       }
-    } catch (e) {
-      if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Không phát được audio: $e')));
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Không phát được tệp âm thanh.',
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 
@@ -297,8 +330,16 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     );
   }
 
+  String _formatDuration(Duration d) {
+    final m = d.inMinutes.toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
   @override
   void dispose() {
+    _posSub?.cancel();
+    _durSub?.cancel();
     _answer.dispose();
     _player.dispose();
     super.dispose();
@@ -316,7 +357,10 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: ErrorView(
-                  message: 'Không tải được nội dung dictation.',
+                  message: parseApiError(
+                    _error!,
+                    fallback: 'Không tải được nội dung dictation.',
+                  ),
                   onRetry: _load,
                 ),
               ),
@@ -349,7 +393,7 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
                           : Colors.white,
                     ),
                     child: Text(
-                      '${_items[index]['questionNumber'] ?? index + 1}',
+                      'Đoạn ${index + 1} (P${_items[index]['partNumber'] ?? '?'})',
                     ),
                   ),
                 ),
@@ -357,29 +401,31 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              'Câu ${_item['questionNumber'] ?? _item['number'] ?? _itemIndex + 1} · Part ${_item['partNumber'] ?? '—'}',
+              'Đoạn ${_itemIndex + 1}/${_items.length} · Part ${_item['partNumber'] ?? '—'}',
               style: const TextStyle(
                 color: EditorialColors.accent,
                 fontWeight: FontWeight.w700,
               ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              (_item['contextText'] ??
-                      _item['content'] ??
-                      _item['questionText'] ??
-                      'Nghe audio và nhập lại câu bạn nghe được.')
-                  .toString(),
-              style: const TextStyle(fontSize: 18, height: 1.5),
+            const SizedBox(height: 8),
+            const Text(
+              'Nghe audio và nhập lại chính xác từng vế câu bạn nghe được.',
+              style: TextStyle(fontSize: 15, color: EditorialColors.muted),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             Text(
-              'Vế ${_clauseIndex + 1} / ${_clauses.length}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              'Vế ${_clauses.isEmpty ? 0 : _safeClauseIndex + 1} / ${_clauses.length}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontFeatures: EditorialTypography.tabularFigures,
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _answer,
+              onTap: () {
+                if (_checked) setState(() => _checked = false);
+              },
               onChanged: _onTextChanged,
               minLines: 3,
               maxLines: 6,
@@ -395,10 +441,81 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
               'Số từ đã gõ: ${_answer.text.trim().isEmpty ? 0 : _answer.text.trim().split(RegExp(r'\s+')).length}',
               style: const TextStyle(color: EditorialColors.muted),
             ),
-            if (_checked)
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilterChip(
+                  label: const Text('Hiện đáp án vế này'),
+                  selected: _revealClause,
+                  onSelected: (v) => setState(() => _revealClause = v),
+                ),
+                FilterChip(
+                  label: const Text('Hiện toàn bộ transcript'),
+                  selected: _revealFull,
+                  onSelected: (v) => setState(() => _revealFull = v),
+                ),
+                if (_translation.isNotEmpty)
+                  FilterChip(
+                    label: const Text('Bản dịch'),
+                    selected: _showTranslation,
+                    onSelected: (v) => setState(() => _showTranslation = v),
+                  ),
+              ],
+            ),
+            if (_checked || _revealClause)
               Padding(
-                padding: const EdgeInsets.only(top: 20),
+                padding: const EdgeInsets.only(top: 16),
                 child: _resultView(),
+              ),
+            if (_revealFull)
+              Container(
+                margin: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: EditorialColors.surface,
+                  border: Border.all(color: EditorialColors.line),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Toàn bộ Transcript',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(_transcript, style: const TextStyle(height: 1.5)),
+                  ],
+                ),
+              ),
+            if (_showTranslation && _translation.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: EditorialColors.accentSoft,
+                  border: Border.all(color: EditorialColors.lineLight),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Bản dịch tham khảo',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.accent,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(_translation, style: const TextStyle(height: 1.5)),
+                  ],
+                ),
               ),
           ],
         ),
@@ -407,89 +524,124 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
     ],
   );
 
-  Widget _audioControlBar() => Material(
-    elevation: 5,
-    color: Colors.white,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Lùi 3 giây',
-                onPressed: () => _seek(-3),
-                icon: const Icon(Icons.remove_circle_outline),
-              ),
-              StreamBuilder<PlayerState>(
-                stream: _player.playerStateStream,
-                builder: (context, state) => FilledButton.icon(
-                  onPressed: _toggleAudio,
-                  icon: Icon(
-                    state.data?.playing == true
-                        ? Icons.pause
-                        : Icons.play_arrow,
+  Widget _audioControlBar() {
+    final totalMs = _duration.inMilliseconds;
+    final posMs = _position.inMilliseconds.clamp(0, totalMs > 0 ? totalMs : 0);
+
+    return Material(
+      elevation: 5,
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: totalMs > 0 ? posMs.toDouble() : 0,
+                    max: totalMs > 0 ? totalMs.toDouble() : 1,
+                    onChanged: totalMs > 0
+                        ? (v) => _player.seek(Duration(milliseconds: v.round()))
+                        : null,
                   ),
-                  label: Text(state.data?.playing == true ? 'Dừng' : 'Phát'),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Tiến 3 giây',
-                onPressed: () => _seek(3),
-                icon: const Icon(Icons.add_circle_outline),
-              ),
-              IconButton(
-                tooltip: 'Lặp',
-                onPressed: () async {
-                  setState(() => _loop = !_loop);
-                  await _player.setLoopMode(
-                    _loop ? LoopMode.one : LoopMode.off,
-                  );
-                },
-                icon: Icon(
-                  Icons.repeat,
-                  color: _loop ? EditorialColors.accent : null,
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(
+                    '${_formatDuration(_position)}/${_formatDuration(_duration)}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontFeatures: EditorialTypography.tabularFigures,
+                    ),
+                  ),
                 ),
-              ),
-              const Spacer(),
-              DropdownButton<double>(
-                value: _speed,
-                items: [
-                  for (final speed in [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0])
-                    DropdownMenuItem(value: speed, child: Text('$speed×')),
-                ],
-                onChanged: (speed) async {
-                  if (speed != null) {
-                    setState(() => _speed = speed);
-                    await _player.setSpeed(speed);
-                  }
-                },
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: _skipClause,
-                  icon: const Icon(Icons.skip_next),
-                  label: const Text('Bỏ qua vế'),
+              ],
+            ),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Lùi 3 giây',
+                  onPressed: () => _seek(-3),
+                  icon: const Icon(Icons.replay_5),
                 ),
-              ),
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: _check,
-                  icon: const Icon(Icons.check),
-                  label: const Text('Kiểm tra'),
+                StreamBuilder<PlayerState>(
+                  stream: _player.playerStateStream,
+                  builder: (context, state) => FilledButton.icon(
+                    onPressed: _toggleAudio,
+                    icon: Icon(
+                      state.data?.playing == true
+                          ? Icons.pause
+                          : Icons.play_arrow,
+                    ),
+                    label: Text(state.data?.playing == true ? 'Dừng' : 'Phát'),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ],
+                IconButton(
+                  tooltip: 'Tiến 3 giây',
+                  onPressed: () => _seek(3),
+                  icon: const Icon(Icons.forward_5),
+                ),
+                IconButton(
+                  tooltip: 'Lặp đoạn',
+                  onPressed: () async {
+                    setState(() => _loop = !_loop);
+                    await _player.setLoopMode(
+                      _loop ? LoopMode.one : LoopMode.off,
+                    );
+                  },
+                  icon: Icon(
+                    Icons.repeat,
+                    color: _loop ? EditorialColors.accent : null,
+                  ),
+                ),
+                const Spacer(),
+                DropdownButton<double>(
+                  value: _speed,
+                  items: [
+                    for (final speed in [.5, .75, 1.0, 1.25, 1.5, 1.75, 2.0])
+                      DropdownMenuItem(value: speed, child: Text('$speed×')),
+                  ],
+                  onChanged: (speed) async {
+                    if (speed != null) {
+                      setState(() => _speed = speed);
+                      await _player.setSpeed(speed);
+                    }
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: TextButton.icon(
+                      onPressed: _skipClause,
+                      icon: const Icon(Icons.skip_next),
+                      label: const Text('Bỏ qua vế'),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: _check,
+                      icon: const Icon(Icons.check),
+                      label: const Text('Kiểm tra kết quả'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _resultView() {
     final target = _clause
@@ -502,12 +654,16 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
         .where((word) => word.isNotEmpty)
         .toList();
     final matched = suffixLcsMatches(target, typed);
-    final visible = typed.length.clamp(0, target.length);
+    final visibleCount = _revealClause
+        ? target.length
+        : typed.length.clamp(0, target.length);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: EditorialColors.secondary,
         border: Border.all(color: EditorialColors.line),
+        borderRadius: BorderRadius.circular(3),
       ),
       child: Wrap(
         spacing: 5,
@@ -515,17 +671,17 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
         children: [
           for (var i = 0; i < target.length; i++)
             Text(
-              i >= visible
+              i >= visibleCount
                   ? '*****'
-                  : matched.contains(i)
+                  : (matched.contains(i) || _revealClause)
                   ? target[i]
-                  : (i < typed.length ? typed[i] : '*****'),
+                  : '*****',
               style: TextStyle(
-                color: i >= visible
-                    ? EditorialColors.muted
-                    : matched.contains(i)
+                color: matched.contains(i)
                     ? Colors.green.shade700
-                    : Colors.red.shade700,
+                    : i < visibleCount
+                    ? EditorialColors.danger
+                    : EditorialColors.muted,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -535,11 +691,12 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
   }
 }
 
+/// Tách transcript thành các vế câu theo dấu câu kết thúc, bảo vệ tên viết tắt và nhãn người nói TOEIC.
 List<String> splitDictationClauses(String transcript) {
   const dotMarker = '\uE000';
   const colonMarker = '\uE001';
   var protected = transcript;
-  final abbreviations = [
+  const abbreviations = [
     r'Mr\.',
     r'Mrs\.',
     r'Ms\.',
@@ -560,7 +717,7 @@ List<String> splitDictationClauses(String transcript) {
     );
   }
   protected = protected.replaceAllMapped(
-    RegExp(r'W-Am:', caseSensitive: false),
+    RegExp(r'\b[MW]-(?:Am|Br|Au|Cn):', caseSensitive: false),
     (match) => match.group(0)!.replaceAll(':', colonMarker),
   );
   return protected
@@ -573,6 +730,7 @@ List<String> splitDictationClauses(String transcript) {
       .toList();
 }
 
+/// Tìm tập chỉ số các từ khớp theo thuật toán Quy hoạch động LCS.
 Set<int> suffixLcsMatches(List<String> expected, List<String> typed) {
   final a = expected.map(normalizeDictationWord).toList();
   final b = typed.map(normalizeDictationWord).toList();
@@ -588,7 +746,8 @@ Set<int> suffixLcsMatches(List<String> expected, List<String> typed) {
     }
   }
   final matched = <int>{};
-  var i = a.length, j = b.length;
+  var i = a.length;
+  var j = b.length;
   while (i > 0 && j > 0) {
     if (a[i - 1].isNotEmpty && a[i - 1] == b[j - 1]) {
       matched.add(i - 1);

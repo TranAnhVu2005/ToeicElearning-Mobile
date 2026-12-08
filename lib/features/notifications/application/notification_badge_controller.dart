@@ -16,6 +16,7 @@ final notificationBadgeProvider =
       return controller;
     });
 
+/// Controller đồng bộ số lượng thông báo chưa đọc trên thanh điều hướng dưới cùng.
 class NotificationBadgeController extends StateNotifier<int> {
   NotificationBadgeController(this._ref) : super(0) {
     if (_ref.read(authControllerProvider).valueOrNull != null) refresh();

@@ -49,7 +49,7 @@ dependencies:
   record: ^6.0.0
   flutter_tts: ^4.2.2
   file_picker: ^10.3.10
-  pdfrx: ^2.2.24
+  flutter_pdfview: ^1.4.0
 
 
 dev_dependencies:
@@ -75,6 +75,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/branding/
     - assets/images/ai/
     - assets/images/auth/
     - assets/images/contact/

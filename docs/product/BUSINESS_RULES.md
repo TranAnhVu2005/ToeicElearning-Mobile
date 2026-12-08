@@ -12,7 +12,7 @@
   - `userPassword`: 6–100 ký tự `[Server-enforced]`.
   - `confirmPassword`: phải khớp `userPassword` **`[Client-only]`**.
 - **Đăng nhập (`LoginPage.jsx`, `AuthServiceImpl.java`):**
-  - `identifier` chấp nhận Email (có `@`) hoặc Số điện thoại `[Server-enforced]`.
+  - `emailOrPhone` chấp nhận Email (có `@`) hoặc Số điện thoại `[Server-enforced]`.
   - Sai tài khoản/mật khẩu trả `400 INVALID_CREDENTIALS` (`2006`); tài khoản bị khóa trả `403 USER_ACCOUNT_LOCKED` (`2009`) ở cả LOCAL và Google OAuth `[Server-enforced]`.
   - Rate limit (`LoginRateLimitService.java`): cửa sổ cố định **15 phút**, tối đa 20 lần sai/IP và 8 lần sai/(IP + định danh); vượt ngưỡng trả `429 AUTH_RATE_LIMITED` (`2016`); tự dọn bucket cũ > 1 ngày mỗi 1 giờ `[Server-enforced]`.
 - **Cập nhật hồ sơ & Đổi/Đặt mật khẩu (`ProfilePage.jsx`, `UserServiceImpl.java`):**
@@ -60,8 +60,8 @@
 ## 4. Lớp học, Tài liệu PDF, Bài tập & Email
 - Tạo lớp, sửa tên/mô tả (`className` ≤ 120, `description` ≤ 2000), đổi theme/banner (`8` màu preset hoặc URL hợp lệ), xoay mã mời: chỉ `ROLE_TEACHER` là chủ lớp `[Server-enforced]`.
 - Mời Gmail: tối đa 100 email/lần; email đã có TK `ROLE_USER` được duyệt thẳng `APPROVED` + gửi mail; chưa có TK nhận mail kèm mã lớp `/classrooms?joinCode=...` `[Server-enforced]`.
-- Tài liệu PDF private: chỉ nhận PDF ≤ 10 MiB (kiểm tra `%PDF-` và `%%EOF`), quota **512 MiB/lớp**; xem trước qua `/preview` (stream `byte[]` có JWT) hoặc tải qua link ký 5 phút `[Server-enforced]`.
-- Giao bài tập (`EXAM` hoặc `PDF`): bắt buộc có ít nhất `testId` hoặc `materialId`; bài tập TOEIC bắt buộc nộp toàn bộ đề (từ chối filter Part); `LatePolicy` (`REJECT_AFTER_DEADLINE` chặn nộp sau hạn; `ACCEPT_AND_MARK_LATE` đánh dấu trễ) `[Server-enforced]`.
+- Tài liệu PDF private: chỉ nhận PDF ≤ 10 MiB (kiểm tra `%PDF-` và `%%EOF`), quota **512 MiB/lớp**; xem trước qua `/preview` (stream `byte[]` có JWT) hoặc tải qua link ký 5 phút. Tham số `notify` (`true`/`false`) và `assignmentAttachment` (`true` nếu PDF tải kèm từ form Giao bài tập để tách biệt khỏi danh sách Tài liệu lớp). Xóa tài liệu (`DELETE .../materials/{id}`) xóa cứng bản ghi DB và tệp Cloudinary (bị chặn nếu đang gắn bài tập còn mở) `[Server-enforced]`.
+- Giao bài tập (`EXAM` hoặc `PDF`): bắt buộc có ít nhất `testId` hoặc `materialId`; bài tập TOEIC bắt buộc nộp toàn bộ đề (từ chối filter Part); `LatePolicy` (`REJECT_AFTER_DEADLINE` chặn nộp sau hạn; `ACCEPT_AND_MARK_LATE` đánh dấu trễ). Xóa bài tập (`DELETE .../assignments/{id}`) xóa vĩnh viễn bài tập, gỡ `assignment_id = NULL` trên `test_result`/`exam_session` để giữ lịch sử thi, và xóa toàn bộ `assignment_submission` + tệp PDF liên quan trên Cloudinary `[Server-enforced]`.
 - Chấm bài tập PDF: `score` tùy chọn `0–990`, `comment` nhận xét `[Server-enforced]`.
 
 ---
@@ -75,7 +75,7 @@
 ---
 
 ## 6. Trợ lý AI Nuna, Thông báo & Quản trị
-- AI Voice chat: chỉ user đăng nhập, audio ≤ 4 MiB / 45 giây (ưu tiên WAV 16kHz mono), kiểm tra magic bytes trong RAM `[Server-enforced]`. Chuẩn hóa số đếm tiếng Việt (*"câu mười lăm"* → *"câu 15"*), cắt câu TTS ≤ 220 ký tự ở client **`[Client-only]`**.
+- AI Voice chat: chỉ user đăng nhập, audio ≤ 4 MiB / 45 giây (ưu tiên WAV 16kHz mono), kiểm tra magic bytes trong RAM `[Server-enforced]`. Server `POST /api/ai/tts` giới hạn tối đa **900 ký tự** mỗi request `[Server-enforced]`; client chuẩn hóa số đếm tiếng Việt (*"câu mười lăm"* → *"câu 15"*) và cắt câu TTS ≤ 220 ký tự **`[Client-only]`**.
 - Ẩn widget AI và ngắt micro/TTS khi ở phòng thi **`[Client-only]`**.
 - Heartbeat `POST /api/user/presence`: client gọi mỗi **60 giây** khi app active **`[Client-only]`**; server throttle 1 lần/phút `[Server-enforced]`.
 - Xóa đề Admin (`DELETE /api/exam/delete/{id}`): có lịch sử/VIP/assignment → `ARCHIVED` (về `DRAFT`), chưa có tham chiếu → `DELETED` `[Server-enforced]`.

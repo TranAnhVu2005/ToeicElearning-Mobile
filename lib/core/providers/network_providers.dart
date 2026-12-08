@@ -4,6 +4,7 @@ import '../network/api_client.dart';
 import '../network/dio_client.dart';
 import '../storage/secure_token_storage.dart';
 
+/// Các Riverpod provider nền tảng cho lưu trữ token bảo mật, DioClient và ApiClient.
 final secureTokenStorageProvider = Provider((ref) => SecureTokenStorage());
 final sessionExpiredProvider = StateProvider<bool?>((ref) => null);
 

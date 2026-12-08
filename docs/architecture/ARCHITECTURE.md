@@ -22,20 +22,21 @@ lib/
     ├── payments/               # Checkout VIP, trạng thái và lịch sử thanh toán
     ├── profile/                # Hồ sơ, bảo mật và ghép các tab cá nhân
     ├── results/                # Kết quả và lịch sử làm bài
-    └── teacher_application/    # Hồ sơ đăng ký giáo viên
+    ├── teacher_application/    # Hồ sơ đăng ký giáo viên
+    └── test_builder/           # Trình soạn thảo đề thi 200 câu cho Admin & Giáo viên
 ```
 
-Mỗi feature sở hữu `presentation/` và `data/` khi có UI và truy cập dữ liệu. `core/network/ApiClient` chỉ cung cấp thao tác HTTP chung; các endpoint nghiệp vụ và cách diễn giải phản hồi thuộc repository cùng feature. `AuthRepository` chỉ xử lý đăng nhập, đăng ký, Google OAuth, hồ sơ phiên hiện tại và heartbeat.
+Mỗi feature sở hữu `presentation/` và `data/` khi có UI và truy cập dữ liệu (một số feature có `application/` cho Riverpod Notifier như `auth/` và `notifications/`). `core/network/ApiClient` chỉ cung cấp thao tác HTTP chung; các endpoint nghiệp vụ và cách diễn giải phản hồi thuộc repository cùng feature. `AuthRepository` chỉ xử lý đăng nhập, đăng ký, Google OAuth, hồ sơ phiên hiện tại và heartbeat.
 
 Các màn hình tổng hợp có thể phối hợp repository của feature khác khi đó là một luồng điều hướng rõ ràng: `CourseDetailScreen` gọi Payments để checkout, còn tab cá nhân hiển thị dữ liệu từ Results và Payments. Không đặt API nghiệp vụ của feature kia vào repository hiện tại.
 
 `router/app_router.dart` là composition layer nên được phép import các màn hình feature. `core/` không được import `features/`; feature chỉ được import `core/` và các feature khác qua các giao diện/repository hẹp cho luồng tích hợp đã nêu.
 
 ## 1. Kiến trúc ứng dụng Flutter
-- Áp dụng **Feature-first Clean Architecture** (đồng bộ 1–1 với cấu trúc module ở backend & `frontend/src/services/`):
-  - `presentation/`: Screens, Widgets, Riverpod Notifiers/Controllers.
-  - `domain/`: Models/Entities (Freezed), Enum trạng thái, Validator thuần túy.
-  - `data/`: Remote DataSources (Dio API calls theo `API_CONTRACT.md`), Local Storage, Repositories.
+- Áp dụng **Feature-first Modular Architecture** (đồng bộ 1–1 với cấu trúc module ở backend & `frontend/src/services/`):
+  - `presentation/`: Screens, Widgets.
+  - `application/`: Riverpod Notifiers/Controllers (`auth_controller.dart`, `notification_badge_controller.dart`).
+  - `data/`: Repositories gọi trực tiếp `ApiClient` / `DioClient` theo `API_CONTRACT.md`, làm việc với `Map<String, dynamic>` chuẩn hóa.
 
 ### Cấu trúc phân lớp tham khảo ban đầu (`lib/`)
 
@@ -77,18 +78,18 @@ lib/
 
 ---
 
-## 2. Bộ thư viện Flutter khuyến nghị (đều đang được bảo trì tốt, không dư thừa)
+## 2. Bộ thư viện Flutter thực tế (`pubspec.yaml`)
 
 | Nhóm | Package (`pubspec.yaml`) | Lý do chọn |
 |---|---|---|
-| **State Management** | `flutter_riverpod` | An toàn compile-time, dễ quản lý auth state toàn cục, heartbeat 60s, badge thông báo và trạng thái phòng thi phức tạp. |
-| **Routing & Deep Link** | `go_router`, `app_links` | Khớp 1–1 với cấu trúc URL của web (`/courses/:testId`, `/results/:resultId`, `/classrooms?joinCode=...`, `/payment/result`). |
-| **Network & JSON** | `dio`, `freezed_annotation`, `json_annotation` *(+ `build_runner`, `freezed`, `json_serializable` dev)* | `dio` hỗ trợ `Interceptor` JWT/401/2009, `MultipartFile` upload và `ResponseType.bytes` tải PDF stream. `freezed` sinh immutable model + `fromJson` chính xác. |
-| **Bảo mật & Lưu nháp** | `flutter_secure_storage`, `shared_preferences` | Token JWT mã hóa trong Keystore/Keychain; nháp Dictation & `submissionKey` lưu ở `shared_preferences`. |
-| **UI & Typography** | `google_fonts`, `lucide_icons_flutter`, `cached_network_image`, `fl_chart` | `google_fonts` cung cấp đúng `Gelasio` & `Ubuntu Mono`; `lucide_icons_flutter` khớp 100% icon `lucide-react` của web; `fl_chart` vẽ biểu đồ Admin Dashboard. |
-| **Media & PDF** | `just_audio`, `pdfrx`, `file_picker`, `image_picker` | `just_audio` chỉnh tốc độ `0.5×–2×` mượt cho TOEIC & Dictation; `pdfrx` render PDF native từ `Uint8List` không cần Internet/Google Viewer; `file_picker` chọn PDF ≤ 10 MiB. |
+| **State Management** | `flutter_riverpod` | An toàn compile-time, dễ quản lý auth state toàn cục, heartbeat 60s, badge thông báo và trạng thái phòng thi. |
+| **Routing** | `go_router` | Khớp 1–1 với cấu trúc URL của web (`/courses/:testId`, `/results/:resultId`, `/classrooms?joinCode=...`, `/payment/result`). |
+| **Network & Env** | `dio`, `flutter_dotenv` | `dio` hỗ trợ `Interceptor` JWT/401/2009, `MultipartFile` upload và `ResponseType.bytes` tải PDF stream; `flutter_dotenv` hỗ trợ nạp `.env` khi dev cục bộ song song `--dart-define`. |
+| **Bảo mật & Lưu nháp** | `flutter_secure_storage`, `shared_preferences` | Token JWT mã hóa trong Keystore/Keychain; nháp Dictation, Test Builder & `submissionKey` lưu ở `shared_preferences`. |
+| **UI & Typography** | `google_fonts`, `flutter_markdown` | `google_fonts` cung cấp đúng `Gelasio` & `Ubuntu Mono`; `flutter_markdown` render câu trả lời của Trợ lý AI Nuna. |
+| **Media & PDF** | `just_audio`, `flutter_pdfview`, `file_picker`, `image_picker` | `just_audio` chỉnh tốc độ `0.5×–2×` mượt cho TOEIC & Dictation; `flutter_pdfview` render PDF native từ `Uint8List` không cần trình duyệt ngoài; `file_picker` chọn PDF ≤ 10 MiB. |
 | **Auth & Thanh toán ngoài** | `google_sign_in`, `url_launcher` | `google_sign_in` lấy `idToken` cho backend `/auth/google` & `/user/setpassword`; `url_launcher` mở PayOS QR Checkout. |
-| **AI Nuna Voice** | `speech_to_text`, `record`, `flutter_tts` | `record` ghi thẳng `WAV 16kHz mono` gửi `/api/ai/voice-chat`; `speech_to_text` & `flutter_tts` hỗ trợ nghe/đọc dự phòng. |
+| **AI Nuna Voice** | `speech_to_text`, `record`, `flutter_tts` | `speech_to_text` nhận diện trực tiếp; `record` ghi thẳng `WAV 16kHz mono` gửi `/api/ai/voice-chat`; `flutter_tts` đọc dự phòng khi máy chủ TTS lỗi. |
 | **Tiện ích chuẩn** | `uuid`, `intl` | `uuid` sinh `submissionKey` v4 idempotent; `intl` format tiền `vi_VN` (`đ`) và ngày giờ UTC+7. |
 
 ---

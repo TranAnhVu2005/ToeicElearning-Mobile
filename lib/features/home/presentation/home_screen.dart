@@ -6,10 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
-import '../../courses/data/courses_repository.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../courses/data/courses_repository.dart';
 
+/// Màn hình Trang chủ Editorial: Hero slideshow 4 ảnh, lộ trình học 3 bước,
+/// danh sách đề thi nổi bật (tối đa 2 đề) và bảng tổng quan cấu trúc 7 Parts TOEIC.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
   @override
@@ -185,14 +189,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton.icon(
-                    onPressed: () => context.go('/courses'),
-                    icon: const Icon(Icons.arrow_forward),
-                    label: const Text('Khám phá kho đề thi'),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton.icon(
+                      onPressed: () => context.go('/courses'),
+                      icon: const Icon(Icons.arrow_forward),
+                      label: const Text('Khám phá kho đề thi'),
+                    ),
                   ),
-                  OutlinedButton(
-                    onPressed: () => context.go('/courses'),
-                    child: const Text('Danh sách đề thi'),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton(
+                      onPressed: () => context.push('/contact'),
+                      child: const Text('Liên hệ hỗ trợ'),
+                    ),
                   ),
                 ],
               ),
@@ -210,7 +220,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   for (var i = 0; i < _slides.length; i++)
                     SizedBox(
-                      width: 36,
+                      width: 48,
                       height: 48,
                       child: IconButton(
                         tooltip: 'Slide ${i + 1}',
@@ -226,7 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         },
                         icon: Icon(
                           Icons.circle,
-                          size: 9,
+                          size: 10,
                           color: i == _slide
                               ? EditorialColors.accent
                               : EditorialColors.line,
@@ -269,7 +279,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     child: Column(
       children: [
         const Text(
-          'TOEIC LISTENING & READING',
+          'TOEIC LISTENING AND READING',
           style: TextStyle(
             color: EditorialColors.accent,
             fontWeight: FontWeight.w700,
@@ -311,18 +321,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 12),
         const _PathStep(
           number: '01',
-          title: 'Explore',
-          detail: 'Khám phá kỹ năng cần cải thiện',
+          title: 'Khám phá',
+          detail: 'Xác định kỹ năng Listening và Reading cần cải thiện',
         ),
         const _PathStep(
           number: '02',
-          title: 'Practice',
-          detail: 'Luyện tập và thử thách bản thân',
+          title: 'Luyện tập',
+          detail: 'Làm bài từng Part, Full Test 200 câu và chép chính tả',
         ),
         const _PathStep(
           number: '03',
-          title: 'Improve',
-          detail: 'Nhìn lại kết quả và tiến bộ',
+          title: 'Bứt phá',
+          detail: 'Xem lại đáp án, lời giải và theo dõi tiến bộ qua từng đề',
         ),
         const SizedBox(height: 12),
         SizedBox(
@@ -353,6 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'Đề thi nổi bật',
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
         ),
+        const SizedBox(height: 8),
         if (_loading)
           const Padding(
             padding: EdgeInsets.all(24),
@@ -360,13 +371,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           )
         else if (_error != null)
           ErrorView(
-            message: 'Không tải được đề thi nổi bật.',
+            message: parseApiError(
+              _error!,
+              fallback: 'Không tải được đề thi nổi bật.',
+            ),
             onRetry: _loadFeatured,
           )
         else if (_featured.isEmpty)
           const EmptyView(message: 'Chưa có đề thi nổi bật.')
         else
           for (final item in _featured) _HomeExamCard(item: item),
+        const SizedBox(height: 8),
         SizedBox(
           height: 48,
           child: OutlinedButton(
@@ -395,7 +410,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           'Tổng quan 7 Parts',
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
         ),
-        for (var i = 0; i < _partTitles.length; i++)
+        const SizedBox(height: 8),
+        for (var i = 0; i < _partSpecs.length; i++)
           Card(
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -405,12 +421,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: ListTile(
               minVerticalPadding: 10,
               title: Text(
-                'Part ${i + 1} · ${_partTitles[i]}',
+                'Part ${i + 1} · ${_partSpecs[i].$1}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(i < 4 ? 'Listening' : 'Reading'),
+              subtitle: Text(
+                '${i < 4 ? 'Listening' : 'Reading'} · ${_partSpecs[i].$2} câu',
+              ),
               trailing: const Icon(Icons.arrow_forward),
-              onTap: () => context.go('/courses'),
+              onTap: () => context.go(
+                '/courses?category=${i < 4 ? 'LISTENING' : 'READING'}',
+              ),
             ),
           ),
       ],
@@ -418,14 +438,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   );
 }
 
-const _partTitles = [
-  'Mô tả ảnh',
-  'Hỏi đáp',
-  'Hội thoại',
-  'Bài nói',
-  'Ngữ pháp và từ vựng',
-  'Hoàn thành văn bản',
-  'Đọc hiểu',
+const _partSpecs = [
+  ('Mô tả ảnh', 6),
+  ('Hỏi đáp', 25),
+  ('Hội thoại', 39),
+  ('Bài nói', 30),
+  ('Ngữ pháp và từ vựng', 30),
+  ('Hoàn thành văn bản', 16),
+  ('Đọc hiểu', 54),
 ];
 
 class _PathStep extends StatelessWidget {
@@ -437,6 +457,7 @@ class _PathStep extends StatelessWidget {
   final String number;
   final String title;
   final String detail;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
@@ -464,77 +485,96 @@ class _PathStep extends StatelessWidget {
 class _HomeExamCard extends StatelessWidget {
   const _HomeExamCard({required this.item});
   final Map<String, dynamic> item;
+
   @override
-  Widget build(BuildContext context) => Card(
-    elevation: 0,
-    shape: RoundedRectangleBorder(
-      side: const BorderSide(color: EditorialColors.line),
-      borderRadius: BorderRadius.circular(3),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Container(
-            width: 68,
-            height: 90,
-            color: EditorialColors.secondary,
-            child: item['coverImageUrl'] is String
-                ? Image.network(
-                    item['coverImageUrl'] as String,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const Center(
-                      child: Text('Chưa có ảnh', textAlign: TextAlign.center),
-                    ),
-                  )
-                : const Center(
-                    child: Text(
-                      'Chưa có ảnh',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: EditorialColors.muted,
+  Widget build(BuildContext context) {
+    final cover = (item['coverImageUrl'] ?? '').toString().trim();
+    final isVip = item['isVip'] == true;
+    final priceText = item['vipPriceVnd'] != null
+        ? DateTimeUtils.formatVnd(item['vipPriceVnd'])
+        : '';
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: EditorialColors.line),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 68,
+              height: 90,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(color: EditorialColors.secondary),
+              child: cover.isNotEmpty
+                  ? Image.network(
+                      cover,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Text(
+                          'Chưa có ảnh',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: EditorialColors.muted,
+                          ),
+                        ),
+                      ),
+                    )
+                  : const Center(
+                      child: Text(
+                        'Chưa có ảnh',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: EditorialColors.muted,
+                        ),
                       ),
                     ),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  (item['titleTest'] ?? 'Đề TOEIC').toString(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  item['isVip'] == true
-                      ? 'VIP · ${item['vipPriceVnd'] ?? ''} đ'
-                      : 'MIỄN PHÍ',
-                  style: const TextStyle(
-                    color: EditorialColors.accent,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 40,
-                  child: FilledButton(
-                    onPressed: () => context.push('/courses/${item['id']}'),
-                    child: const Text('Chi tiết đề'),
-                  ),
-                ),
-              ],
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (item['titleTest'] ?? 'Đề TOEIC').toString(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    isVip
+                        ? 'VIP${priceText.isEmpty ? '' : ' · $priceText'}'
+                        : 'MIỄN PHÍ',
+                    style: TextStyle(
+                      color: isVip
+                          ? EditorialColors.accent
+                          : EditorialColors.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () => context.push('/courses/${item['id']}'),
+                      child: const Text('Chi tiết đề'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -3,10 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/theme/editorial_colors.dart';
+import '../../../core/theme/editorial_typography.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../data/payments_repository.dart';
 
-import '../../../core/theme/editorial_colors.dart';
-
+/// Màn hình Kết quả thanh toán PayOS:
+/// - Tự động đồng bộ trạng thái thật từ máy chủ (`/api/payments/me/{txnRef}`), không tin query redirect.
+/// - Tự động đồng bộ lại khi người dùng quay về ứng dụng từ trình duyệt PayOS (`AppLifecycleState.resumed`).
 class PaymentResultScreen extends ConsumerStatefulWidget {
   const PaymentResultScreen({
     super.key,
@@ -14,6 +20,7 @@ class PaymentResultScreen extends ConsumerStatefulWidget {
     this.checkoutUrl,
     this.testId,
   });
+
   final String transactionReference;
   final String? checkoutUrl;
   final String? testId;
@@ -23,15 +30,32 @@ class PaymentResultScreen extends ConsumerStatefulWidget {
       _PaymentResultScreenState();
 }
 
-class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
+class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen>
+    with WidgetsBindingObserver {
   Map<String, dynamic>? _payment;
   Object? _error;
-  bool _loading = true, _openedCheckout = false;
+  bool _loading = true;
+  bool _openedCheckout = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshStatus();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Khi người dùng hoàn tất hoặc hủy ở trình duyệt PayOS và quay lại app, đồng bộ lại trạng thái đơn.
+    if (state == AppLifecycleState.resumed && _openedCheckout && !_loading) {
+      _refreshStatus();
+    }
   }
 
   Future<void> _refreshStatus() async {
@@ -47,8 +71,10 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
       _error = null;
     });
     try {
-      // The server status endpoint is the source of truth; redirect query status is ignored.
-      _payment = await ref.read(paymentsRepositoryProvider).status(widget.transactionReference);
+      // Nguồn xác nhận duy nhất là endpoint máy chủ, không dựa vào query string trình duyệt.
+      _payment = await ref
+          .read(paymentsRepositoryProvider)
+          .status(widget.transactionReference);
       _error = null;
     } catch (e) {
       _error = e;
@@ -65,34 +91,38 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
     if (raw == null || raw.isEmpty) return;
     final uri = Uri.tryParse(raw);
     if (uri == null || !(uri.scheme == 'https' || uri.scheme == 'http')) {
-      _notice('Liên kết thanh toán không hợp lệ.');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          'Liên kết thanh toán không hợp lệ.',
+          type: FeedbackType.warning,
+        );
+      }
       return;
     }
     try {
       final opened = await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
-      if (!opened && mounted) _notice('Không mở được trang thanh toán PayOS.');
+      if (!opened && mounted) {
+        AppFeedback.toast(
+          context,
+          'Không mở được trang thanh toán PayOS.',
+          type: FeedbackType.warning,
+        );
+      }
     } catch (e) {
-      if (mounted) _notice('Không mở được trang thanh toán: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không mở được trang thanh toán.'),
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 
-  void _notice(String message) {
-    if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  String get _status =>
-      (_payment?['status'] ?? 'UNKNOWN')
-          .toString()
-          .toUpperCase();
-  bool get _pending =>
-      _status == 'PENDING' ||
-      _status == 'PENDING_PAYMENT' ||
-      _status == 'PROCESSING';
-  bool get _success =>
-      _status == 'PAID' || _status == 'SUCCESS' || _status == 'COMPLETED';
+  String get _status => (_payment?['status'] ?? 'PENDING').toString().toUpperCase();
+  bool get _pending => _status == 'PENDING';
+  bool get _success => _status == 'SUCCESS';
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -101,7 +131,9 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
       leading: IconButton(
         tooltip: 'Quay lại',
         onPressed: () => context.go(
-          widget.testId == null ? '/profile' : '/courses/${widget.testId}',
+          widget.testId == null
+              ? '/profile?tab=payments'
+              : '/courses/${widget.testId}',
         ),
         icon: const Icon(Icons.arrow_back),
       ),
@@ -131,13 +163,21 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text(
-                              'Chưa thể đồng bộ trạng thái giao dịch.',
+                            Text(
+                              parseApiError(
+                                _error!,
+                                fallback:
+                                    'Chưa thể đồng bộ trạng thái giao dịch.',
+                              ),
+                              textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _refreshStatus,
-                              child: const Text('Thử lại'),
+                            SizedBox(
+                              height: 48,
+                              child: FilledButton(
+                                onPressed: _refreshStatus,
+                                child: const Text('Thử lại'),
+                              ),
                             ),
                           ],
                         ),
@@ -159,6 +199,7 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                           ? const Color(0xFFFFFBEB)
                           : const Color(0xFFFFEEEE),
                       border: Border.all(color: EditorialColors.line),
+                      borderRadius: BorderRadius.circular(3),
                     ),
                     child: Column(
                       children: [
@@ -170,10 +211,10 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                               : Icons.error_outline,
                           size: 56,
                           color: _success
-                              ? Colors.green
+                              ? EditorialColors.success
                               : _pending
-                              ? Colors.orange
-                              : Colors.red,
+                              ? EditorialColors.warning
+                              : EditorialColors.danger,
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -186,36 +227,44 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          (_payment?['productName'] ??
-                                  _payment?['description'] ??
+                          (_payment?['productNameSnapshot'] ??
+                                  _payment?['productName'] ??
                                   'Giao dịch PayOS')
                               .toString(),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          _formatAmount(
-                            _payment?['amountVnd'] ?? _payment?['amount'],
+                          DateTimeUtils.formatVnd(
+                            _payment?['amount'] ?? _payment?['amountVnd'],
+                            fallback: '—',
                           ),
                           style: const TextStyle(
                             fontSize: 30,
                             fontWeight: FontWeight.bold,
                             color: EditorialColors.accent,
+                            fontFeatures: EditorialTypography.tabularFigures,
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 16),
-                  _detail('Mã giao dịch', widget.transactionReference),
+                  _detail(
+                    'Mã giao dịch',
+                    widget.transactionReference,
+                    mono: true,
+                  ),
                   _detail(
                     'Mã đơn PayOS',
                     _payment?['payosOrderCode']?.toString() ?? '—',
+                    mono: true,
                   ),
                   _detail(
                     'Thời gian',
-                    (_payment?['createdAt'] ?? _payment?['updatedAt'] ?? '')
-                        .toString(),
+                    DateTimeUtils.formatDateTime(
+                      _payment?['paidAt'] ?? _payment?['createdAt'],
+                    ),
                   ),
                   if (_pending) ...[
                     const SizedBox(height: 16),
@@ -227,12 +276,17 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                         label: const Text('Kiểm tra lại trạng thái'),
                       ),
                     ),
-                    if (widget.checkoutUrl != null)
-                      TextButton.icon(
-                        onPressed: _openCheckout,
-                        icon: const Icon(Icons.open_in_browser),
-                        label: const Text('Mở lại trang PayOS'),
+                    if (widget.checkoutUrl != null) ...[
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 48,
+                        child: TextButton.icon(
+                          onPressed: _openCheckout,
+                          icon: const Icon(Icons.open_in_browser),
+                          label: const Text('Mở lại trang PayOS'),
+                        ),
                       ),
+                    ],
                   ],
                   if (_success && widget.testId != null) ...[
                     const SizedBox(height: 16),
@@ -241,7 +295,7 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
                       child: FilledButton(
                         onPressed: () =>
                             context.go('/courses/${widget.testId}'),
-                        child: const Text('Quay lại đề thi'),
+                        child: const Text('Quay lại đề thi để làm bài'),
                       ),
                     ),
                   ],
@@ -251,7 +305,7 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
     ),
   );
 
-  Widget _detail(String label, String value) => Padding(
+  Widget _detail(String label, String value, {bool mono = false}) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -263,27 +317,22 @@ class _PaymentResultScreenState extends ConsumerState<PaymentResultScreen> {
             style: const TextStyle(color: EditorialColors.muted),
           ),
         ),
-        Expanded(child: Text(value, textAlign: TextAlign.end)),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: mono ? EditorialTypography.technical() : null,
+          ),
+        ),
       ],
     ),
   );
 
-  String _formatAmount(dynamic value) {
-    final amount = (value as num?)?.toInt();
-    if (amount == null) return '—';
-    final digits = amount.toString().split('').reversed.toList();
-    final grouped = <String>[];
-    for (var i = 0; i < digits.length; i += 3) {
-      grouped.add(digits.skip(i).take(3).toList().reversed.join());
-    }
-    return '${grouped.reversed.join('.')} ₫';
-  }
-
   String _statusLabel(String status) => switch (status) {
-    'PAID' || 'SUCCESS' || 'COMPLETED' => 'Giao dịch thành công',
-    'PENDING' || 'PENDING_PAYMENT' || 'PROCESSING' => 'Đang chờ thanh toán',
+    'SUCCESS' => 'Giao dịch thành công',
+    'PENDING' => 'Đang chờ thanh toán',
     'EXPIRED' => 'Giao dịch đã hết hạn',
-    'CANCELLED' || 'CANCELED' => 'Giao dịch đã hủy',
+    'CANCELLED' => 'Giao dịch đã hủy',
     'FAILED' => 'Giao dịch thất bại',
     _ => 'Trạng thái: $status',
   };

@@ -9,7 +9,7 @@
   ```json
   { "code": 1000, "message": "Thành công", "data": {}, "timestamp": "2026-12-07T10:00:00" }
   ```
-- **Phân trang (`PageResponse<T>`):** `{ "content": [...], "pageNumber": 1, "pageSize": 10, "totalElements": 20, "totalPages": 2, "isFirst": true, "isLast": false }` *(Lưu ý: `pageNumber` thường 1-based theo `PageParams`, trừ endpoint `admin/audit-events` hoặc endpoint nào dùng `page`/`size`)*.
+- **Phân trang (`PageResponse<T>`):** `{ "content": [...], "pageNumber": 1, "pageSize": 10, "totalElements": 20, "totalPages": 2, "isFirst": true, "isLast": false }`. Toàn bộ các endpoint phân trang dùng chỉ số **1-based** (`numberPage` hoặc `page` bắt đầu từ `1`), gồm `/api/payments/me`, `/api/notifications/me`, `/api/admin/payments`, `/api/admin/audit-events`, `/api/admin/teacher-applications`.
 - **Tham số phân trang chuẩn (`PageParams`):** `numberPage` (`1..10000`), `sizeOfPage` (`1..100`, mặc định `10`), `keyWord`, `sortBy` (allowlist: `id`, `createdAt`, `updatedAt`, `userName`, `userEmail`, `isLocked`, `totalScore`, `currentStreak`, `highestStreak`, `titleTest`, `status`), `direction` (`ASC` | `DESC`).
 
 ---
@@ -21,7 +21,7 @@
 | Method | Path | Quyền | Rate Limit (15p) | Input | Output (`data`) & Ghi chú |
 |---|---|---|---|---|---|
 | `POST` | `/api/auth/register` | Public | 10/IP, 5/IP+email | `{ userName, userEmail, userNumberphone, userPassword }` | `AuthResponseDTO` (`accessToken` + user info) |
-| `POST` | `/api/auth/login` | Public | 20 fail/IP, 8 fail/IP+id | `{ identifier, userPassword }` (`identifier` = email hoặc SĐT) | `AuthResponseDTO`. Nếu khóa trả `403` code `2009` |
+| `POST` | `/api/auth/login` | Public | 20 fail/IP, 8 fail/IP+id | `{ emailOrPhone, userPassword }` (`emailOrPhone` = email hoặc SĐT) | `AuthResponseDTO`. Nếu khóa trả `403` code `2009` |
 | `POST` | `/api/auth/google` | Public | 30/IP | `{ idToken }` | `AuthResponseDTO`. Xác minh Google JWK RS256 phía server |
 
 ### 2.2. `UserController` (`/api/user`) — 5 endpoints
@@ -38,12 +38,12 @@
 *Nguồn: `module/exam/ExamController.java`*
 | Method | Path | Quyền | Params / Body | Output (`data`) & Ghi chú |
 |---|---|---|---|---|
-| `GET` | `/api/exam/list` | Public (120/IP) | `numberPage`, `sizeOfPage`, `keyWord`, `category` (`ALL`\|`FULL`\|`LISTENING`\|`READING`), `sortBy`, `direction` | `PageResponse<TestCatalogItemDTO>` (chỉ đề hệ thống `PUBLISHED`, không có câu hỏi) |
+| `GET` | `/api/exam/list` | Public (120/IP) | `numberPage`, `sizeOfPage`, `keyWord`, `category` (`ALL`\|`FULL`\|`LISTENING`\|`READING`), `isVip` (`true`\|`false`), `sortBy`, `direction` | `PageResponse<TestCatalogItemDTO>` (chỉ đề hệ thống `PUBLISHED`, không có câu hỏi) |
 | `GET` | `/api/exam/{testID}/access` | Public (120/IP, 60/user) | Path `testID` | `TestAccessResponse` (`hasAccess`, `isVip`, `vipPriceVnd`, `titleTest`, `status`...) |
 | `GET` | `/api/exam/{testID}` | Authenticated (60/IP, 30/user) | Path `testID` | Chi tiết đề thi (đã kiểm tra VIP/lớp; **không** trả `correctAnswer`, ký media 2h) |
-| `GET` | `/api/exam/{testID}/parts/{partID}` | Public filter / Service check | Path `testID`, `partID` | `PartForUserResponseDTO` (lọc theo Part; kiểm tra VIP/lớp ở Service) |
+| `GET` | `/api/exam/{testID}/parts/{partID}` | Authenticated (khuyến nghị) / Service check | Path `testID`, `partID` | `PartForUserResponseDTO` (lọc theo Part; kiểm tra VIP/lớp ở Service) |
 | `GET` | `/api/exam/{testID}/dictation` | Authenticated (60/IP, 30/user) | Path `testID` | `DictationResponseDTO` (chỉ context Listening + transcript/translation, không có options/answer key) |
-| `POST` | `/api/exam/sessions` | Authenticated (30/IP, 15/user) | `StartExamSessionRequest` (`testId`, `mode`, `partNumbers`, `assignmentId`, `sourceResultId`, `restartActive`, `durationLimitMinutes`) | `ExamSessionResponse` (`sessionId`, `resumed`, `remainingSeconds`, `elapsedSeconds`, `savedAnswers`...) |
+| `POST` | `/api/exam/sessions` | Authenticated (30/IP, 15/user) | `StartExamSessionRequest` (`testId`, `assignmentId`, `sourceResultId`, `partNumbers`, `questionIds`, `restartActive`) | `ExamSessionResponse` (`sessionId`, `resumed`, `remainingSeconds`, `elapsedSeconds`, `savedAnswers`...) |
 | `PATCH` | `/api/exam/sessions/{sessionId}/answers` | Authenticated (600/IP, 600/user) | `{ answers: [{ questionId, selectedAnswer }] }` | `ExamSessionResponse` |
 | `DELETE` | `/api/exam/sessions/{sessionId}` | Authenticated (60/IP, 30/user) | Path `sessionId` | `Void` — hủy phiên `CANCELLED` & xóa nháp |
 | `POST` | `/api/exam/submit` | Authenticated (30/IP, 15/user) | `{ sessionId, submissionKey, testId, partId, partIds, partNumbers, assignmentId, sourceResultId, answers }` | `SubmitExamResponseDTO` (idempotent theo `submissionKey`, tính điểm & streak) |
@@ -82,7 +82,7 @@
 | `POST` | `/api/classrooms/{classroomId}/announcements` | `ROLE_TEACHER` | `{ title, content }` | Đăng bảng tin + thông báo in-app + gửi Gmail HV `APPROVED` |
 | `POST` | `/api/classrooms/{classroomId}/invitations` | `ROLE_TEACHER` | `{ emails: [...], message }` | Mời ≤ 100 Gmail (có TK thì duyệt thẳng, chưa có gửi mail kèm `joinCode`) |
 | `POST` | `/api/classrooms/join` | Authenticated | `{ classCode }` | Gửi yêu cầu tham gia lớp (`PENDING`) |
-| `GET` | `/api/classrooms/{classroomId}/members` | `ROLE_TEACHER` | Query `status` | Danh sách thành viên theo trạng thái |
+| `GET` | `/api/classrooms/{classroomId}/members` | `ROLE_TEACHER` | Query `status` (`PENDING`\|`APPROVED`\|`BLOCKED`\|`REMOVED`) | Danh sách thành viên theo trạng thái |
 | `PATCH` | `/api/classrooms/{classroomId}/members/{memberId}` | `ROLE_TEACHER` | `{ status }` (`APPROVED`\|`BLOCKED`\|`REMOVED`) | Duyệt / chặn / xóa thành viên |
 | `GET` | `/api/classrooms/{classroomId}/materials` | `TEACHER`/`USER` | — | Tài liệu lớp (`assignmentAttachment=false`, không trả URL gốc) |
 | `POST` | `/api/classrooms/{classroomId}/materials` | `ROLE_TEACHER` | Multipart `title`, `file` (PDF ≤ 10 MiB), `notify`, `assignmentAttachment` | Upload PDF private (30/IP, 10/teacher trong 15p; quota 512 MiB/lớp) |
@@ -93,7 +93,7 @@
 | `GET` | `/api/classrooms/{classroomId}/assignments` | Authenticated | — | DS bài tập của lớp |
 | `PATCH` | `/api/classrooms/assignments/{assignmentId}` | `ROLE_TEACHER` | `{ title, instructions, deadline, latePolicy }` | Cập nhật bài tập / gia hạn + thông báo |
 | `DELETE` | `/api/classrooms/assignments/{assignmentId}` | `ROLE_TEACHER` | — | Xóa bài tập, gỡ `assignment_id=NULL` ở `test_result`/`exam_session`, xóa PDF |
-| `GET` | `/api/classrooms/assignments/{assignmentId}/submissions` | `ROLE_TEACHER` | `sortBy` (`name`\|`score`), `direction` | Roster đã nộp / nộp trễ / chưa nộp |
+| `GET` | `/api/classrooms/assignments/{assignmentId}/submissions` | `ROLE_TEACHER` | `sortBy` (`name`\|`score`), `direction` (`ASC`\|`DESC`) | Roster đã nộp / nộp trễ / chưa nộp (phân biệt bài TOEIC qua `resultId` và bài PDF qua `submissionId`, `fileName`) |
 | `GET` | `/api/classrooms/assignments/{assignmentId}/summary` | `ROLE_TEACHER` | — | Thống kê số lượng + `averageScore`, `averageScoreSubmissionCount` |
 | `PATCH` | `/api/classrooms/assignments/submissions/{resultId}/feedback` | `ROLE_TEACHER` | `{ comment }` | Nhận xét bài làm TOEIC |
 | `POST` | `/api/classrooms/assignments/{assignmentId}/pdf-submissions` | `ROLE_USER` | Multipart `file` (PDF ≤ 10 MiB), `note` | HV nộp / nộp lại bài PDF |

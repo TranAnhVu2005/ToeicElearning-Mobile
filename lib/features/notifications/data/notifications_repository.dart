@@ -7,6 +7,7 @@ final notificationsRepositoryProvider = Provider(
   (ref) => NotificationsRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository quản lý hộp thư thông báo cá nhân (liệt kê, đếm chưa đọc, đánh dấu đọc, xóa).
 class NotificationsRepository {
   const NotificationsRepository(this._api);
 

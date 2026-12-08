@@ -7,6 +7,7 @@ final dictationRepositoryProvider = Provider(
   (ref) => DictationRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository tải nội dung nghe chép chính tả (`GET /api/exam/{testId}/dictation`).
 class DictationRepository {
   const DictationRepository(this._api);
   final ApiClient _api;

@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/config/env.dart';
-import '../../../core/utils/validators.dart';
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/utils/role_utils.dart';
+import '../../../core/utils/validators.dart';
 import '../application/auth_controller.dart';
 
+/// Màn hình Đăng nhập hỗ trợ Email/Số điện thoại + Mật khẩu và Google OAuth (`idToken`),
+/// đồng thời hiển thị thông báo rõ ràng khi tài khoản bị khóa (`locked=true` hoặc mã lỗi `2009`).
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key, this.locked = false});
+  const LoginScreen({super.key, this.locked = false, this.fromLocation});
+
   final bool locked;
+  final String? fromLocation;
+
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
@@ -22,12 +28,34 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   bool _showPassword = false;
   bool _busy = false;
+  bool _lastAttemptGoogle = false;
   String? _error;
+
+  @override
+  void dispose() {
+    _identifier.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _navigateAfterAuth() {
+    final raw = widget.fromLocation;
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = Uri.decodeComponent(raw);
+      if (decoded.startsWith('/')) {
+        context.go(decoded);
+        return;
+      }
+    }
+    final user = ref.read(authControllerProvider).valueOrNull;
+    context.go(RoleUtils.isAdmin(user) ? '/admin/dashboard' : '/');
+  }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
+      _lastAttemptGoogle = false;
       _error = null;
     });
     try {
@@ -37,9 +65,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           .signIn(
             () => repository.login(_identifier.text.trim(), _password.text),
           );
-      if (mounted) context.go('/');
+      if (mounted) _navigateAfterAuth();
     } catch (error) {
-      if (mounted) setState(() => _error = _apiMessage(error));
+      if (mounted) {
+        setState(() => _error = parseApiError(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -48,6 +78,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _google() async {
     setState(() {
       _busy = true;
+      _lastAttemptGoogle = true;
       _error = null;
     });
     try {
@@ -56,15 +87,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         serverClientId: clientId.isEmpty ? null : clientId,
       );
       final account = await signIn.signIn();
-      final token = (await account?.authentication)?.idToken;
-      if (token == null) throw StateError('Không lấy được Google idToken.');
+      // Người dùng chủ động đóng hộp thoại chọn tài khoản Google → hủy im lặng, không báo lỗi.
+      if (account == null) {
+        return;
+      }
+      final token = (await account.authentication).idToken;
+      if (token == null || token.isEmpty) {
+        throw StateError(
+          'Không lấy được Google idToken. Vui lòng kiểm tra cấu hình OAuth.',
+        );
+      }
       final repository = ref.read(authRepositoryProvider);
       await ref
           .read(authControllerProvider.notifier)
           .signIn(() => repository.google(token));
-      if (mounted) context.go('/');
+      if (mounted) _navigateAfterAuth();
     } catch (error) {
-      if (mounted) setState(() => _error = _apiMessage(error));
+      if (mounted) setState(() => _error = parseApiError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -90,7 +129,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       borderRadius: BorderRadius.circular(4),
                       child: Image.asset(
                         'assets/images/auth/courses_books.jpg',
-                        height: constraints.maxHeight * .2,
+                        height: (constraints.maxHeight * .2).clamp(120, 190),
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
                       ),
@@ -125,7 +164,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const SizedBox(height: 22),
                     if (widget.locked)
                       const _Notice(
-                        'Tài khoản của bạn đã bị khóa, vui lòng liên hệ quản trị viên',
+                        'Tài khoản của bạn đã bị khóa, vui lòng liên hệ quản trị viên.',
                         danger: true,
                       ),
                     if (_error != null) ...[
@@ -135,7 +174,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         child: SizedBox(
                           height: 48,
                           child: TextButton(
-                            onPressed: _busy ? null : _submit,
+                            onPressed: _busy
+                                ? null
+                                : (_lastAttemptGoogle ? _google : _submit),
                             child: const Text('Thử lại'),
                           ),
                         ),
@@ -143,6 +184,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ],
                     TextFormField(
                       controller: _identifier,
+                      textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Email hoặc Số điện thoại',
                         prefixIcon: Icon(Icons.mail_outline),
@@ -153,6 +195,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     TextFormField(
                       controller: _password,
                       obscureText: !_showPassword,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _busy ? null : _submit(),
                       decoration: InputDecoration(
                         labelText: 'Mật khẩu',
                         prefixIcon: const Icon(Icons.lock_outline),
@@ -210,9 +254,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => context.go('/register'),
-                      child: const Text('Chưa có tài khoản? Đăng ký ngay'),
+                    SizedBox(
+                      height: 48,
+                      child: TextButton(
+                        onPressed: () => context.go('/register'),
+                        child: const Text('Chưa có tài khoản? Đăng ký ngay'),
+                      ),
                     ),
                   ],
                 ),
@@ -225,8 +272,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   );
 }
 
+/// Màn hình Đăng ký tài khoản mới với kiểm tra hợp lệ Email, SĐT và xác nhận mật khẩu.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
+
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
 }
@@ -238,8 +287,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  bool _showPassword = false;
+  bool _showConfirm = false;
   bool _busy = false;
   String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate()) return;
@@ -259,9 +320,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               'userPassword': _password.text,
             }),
           );
-      if (mounted) context.go('/');
+      if (mounted) {
+        final user = ref.read(authControllerProvider).valueOrNull;
+        context.go(RoleUtils.isAdmin(user) ? '/admin/dashboard' : '/');
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = _apiMessage(error));
+      if (mounted) setState(() => _error = parseApiError(error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -269,80 +333,135 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Đăng ký')),
+    appBar: AppBar(title: const Text('Đăng ký tài khoản')),
     body: SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _form,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_error != null) _Notice(_error!, danger: true),
-              if (_error != null)
-                TextButton(
-                  onPressed: _busy ? null : _submit,
-                  child: const Text('Thử lại'),
-                ),
-              TextFormField(
-                controller: _name,
-                decoration: const InputDecoration(labelText: 'Họ và tên'),
-                validator: (v) => Validators.required(v ?? ''),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Form(
+              key: _form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_error != null) ...[
+                    _Notice(_error!, danger: true),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: SizedBox(
+                        height: 48,
+                        child: TextButton(
+                          onPressed: _busy ? null : _submit,
+                          child: const Text('Thử lại'),
+                        ),
+                      ),
+                    ),
+                  ],
+                  TextFormField(
+                    controller: _name,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Họ và tên'),
+                    validator: (v) => Validators.required(v ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Email'),
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? 'Vui lòng nhập đầy đủ thông tin.'
+                        : Validators.emailAddress(v ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'Số điện thoại',
+                    ),
+                    validator: (v) => (v ?? '').trim().isEmpty
+                        ? 'Vui lòng nhập đầy đủ thông tin.'
+                        : Validators.phoneNumber(v ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _password,
+                    obscureText: !_showPassword,
+                    textInputAction: TextInputAction.next,
+                    decoration: InputDecoration(
+                      labelText: 'Mật khẩu',
+                      suffixIcon: IconButton(
+                        tooltip: _showPassword
+                            ? 'Ẩn mật khẩu'
+                            : 'Hiện mật khẩu',
+                        onPressed: () =>
+                            setState(() => _showPassword = !_showPassword),
+                        icon: Icon(
+                          _showPassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ),
+                    validator: (v) => (v ?? '').isEmpty
+                        ? 'Vui lòng nhập đầy đủ thông tin.'
+                        : Validators.password(v ?? ''),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _confirm,
+                    obscureText: !_showConfirm,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _busy ? null : _submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Xác nhận mật khẩu',
+                      suffixIcon: IconButton(
+                        tooltip: _showConfirm ? 'Ẩn mật khẩu' : 'Hiện mật khẩu',
+                        onPressed: () =>
+                            setState(() => _showConfirm = !_showConfirm),
+                        icon: Icon(
+                          _showConfirm
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                        ),
+                      ),
+                    ),
+                    validator: (v) {
+                      if ((v ?? '').isEmpty) {
+                        return 'Vui lòng nhập đầy đủ thông tin.';
+                      }
+                      return v == _password.text
+                          ? null
+                          : 'Mật khẩu xác nhận không khớp.';
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Đăng ký'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 48,
+                    child: TextButton(
+                      onPressed: () => context.go('/login'),
+                      child: const Text('Đã có tài khoản? Đăng nhập'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(labelText: 'Email'),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? 'Vui lòng nhập đầy đủ thông tin.'
-                    : Validators.emailAddress(v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Số điện thoại'),
-                validator: (v) => (v ?? '').trim().isEmpty
-                    ? 'Vui lòng nhập đầy đủ thông tin.'
-                    : Validators.phoneNumber(v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Mật khẩu'),
-                validator: (v) => (v ?? '').isEmpty
-                    ? 'Vui lòng nhập đầy đủ thông tin.'
-                    : Validators.password(v ?? ''),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _confirm,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Xác nhận mật khẩu',
-                ),
-                validator: (v) {
-                  if ((v ?? '').isEmpty) {
-                    return 'Vui lòng nhập đầy đủ thông tin.';
-                  }
-                  return v == _password.text
-                      ? null
-                      : 'Mật khẩu xác nhận không khớp.';
-                },
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  child: _busy
-                      ? const CircularProgressIndicator()
-                      : const Text('Đăng ký'),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -354,30 +473,18 @@ class _Notice extends StatelessWidget {
   const _Notice(this.text, {this.danger = false});
   final String text;
   final bool danger;
+
   @override
   Widget build(BuildContext context) => Container(
     margin: const EdgeInsets.only(bottom: 16),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: danger ? Colors.red.shade50 : Colors.blue.shade50,
-      border: Border.all(color: danger ? Colors.red : Colors.blue),
+      border: Border.all(
+        color: danger ? EditorialColors.danger : EditorialColors.accent,
+      ),
+      borderRadius: BorderRadius.circular(4),
     ),
     child: Text(text),
   );
-}
-
-String _apiMessage(Object error) {
-  if (error is DioException) {
-    final data = error.response?.data;
-    if (data is Map) {
-      if (data['code'] == 2009) {
-        return 'Tài khoản của bạn đã bị khóa, vui lòng liên hệ quản trị viên';
-      }
-      if (data['message'] != null) return data['message'].toString();
-    }
-    if (error.response?.statusCode == 429) {
-      return 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.';
-    }
-  }
-  return error.toString().replaceFirst('Exception: ', '');
 }

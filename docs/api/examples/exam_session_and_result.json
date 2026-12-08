@@ -1,12 +1,7 @@
 {
   "post_exam_sessions_request": {
     "testId": "10000000-0000-4000-8000-000000000001",
-    "mode": "FULL",
-    "partNumbers": null,
-    "assignmentId": null,
-    "sourceResultId": null,
-    "restartActive": false,
-    "durationLimitMinutes": 120
+    "restartActive": false
   },
   "post_exam_sessions_response": {
     "code": 1000,

@@ -1,5 +1,3 @@
-// ignore_for_file: curly_braces_in_flow_control_structures
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,11 +13,14 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../auth/application/auth_controller.dart';
 import '../data/ai_repository.dart';
 
 Future<void> Function()? _stopNunaMedia;
 
+/// Dừng toàn bộ micro, ghi âm và phát âm thanh TTS của Trợ lý AI Nuna (được gọi khi vào phòng thi).
 Future<void> stopAiAssistantMedia() async {
   await _stopNunaMedia?.call();
 }
@@ -30,6 +31,7 @@ class AiMessage {
   final String content;
 }
 
+/// Mở khung chat Trợ lý AI Nuna dạng BottomSheet.
 Future<void> showAiAssistantSheet(
   BuildContext context, {
   String? resultId,
@@ -49,9 +51,11 @@ Future<void> showAiAssistantSheet(
   ),
 );
 
+/// Lớp phủ gắn nút mở Trợ lý AI Nuna trên các màn hình ngoài `ShellRoute` (Login, Register, Contact, PaymentResult).
 class AiAssistantOverlay extends StatelessWidget {
-  const AiAssistantOverlay({super.key, required this.child});
+  const AiAssistantOverlay({super.key, required this.child, this.pageContext});
   final Widget child;
+  final String? pageContext;
 
   @override
   Widget build(BuildContext context) => Stack(
@@ -66,7 +70,8 @@ class AiAssistantOverlay extends StatelessWidget {
         child: FloatingActionButton(
           heroTag: 'nuna_route_fab',
           tooltip: 'Hỏi Trợ lý Nuna',
-          onPressed: () => showAiAssistantSheet(context),
+          onPressed: () =>
+              showAiAssistantSheet(context, pageContext: pageContext),
           child: const Icon(Icons.smart_toy_outlined),
         ),
       ),
@@ -74,6 +79,11 @@ class AiAssistantOverlay extends StatelessWidget {
   );
 }
 
+/// Khung trò chuyện Trợ lý AI Nuna:
+/// - Hỏi đáp văn bản (`POST /api/ai/chat`) kèm ngữ cảnh `resultId`, `questionId`, `questionNumber`, `pageContext`.
+/// - 1 nút Micro duy nhất: ưu tiên `SpeechToText` trực tiếp, tự động chuyển sang ghi âm WAV 16kHz mono (`POST /api/ai/voice-chat`)
+///   khi thiết bị không hỗ trợ STT (tránh xung đột micro phần cứng).
+/// - Đọc thành tiếng qua máy chủ (`POST /api/ai/tts`) kèm fallback `FlutterTts`, có nút Đọc/Dừng trên từng câu trả lời.
 class AiAssistantSheet extends ConsumerStatefulWidget {
   const AiAssistantSheet({
     super.key,
@@ -82,6 +92,7 @@ class AiAssistantSheet extends ConsumerStatefulWidget {
     this.questionNumber,
     this.pageContext,
   });
+
   final String? resultId;
   final String? questionId;
   final int? questionNumber;
@@ -98,16 +109,26 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
   final _speech = SpeechToText();
   final _player = AudioPlayer();
   final _tts = FlutterTts();
+
   final List<AiMessage> _messages = [];
-  final List<String> _suggestions = const [
+  List<String> _suggestions = const [
     'Giải thích đáp án',
-    'Từ vựng & Ngữ pháp',
+    'Từ vựng và Ngữ pháp',
     'Mẹo tránh bẫy',
   ];
-  bool _sending = false, _recording = false, _autoRead = false;
-  String _language = 'vi-VN', _recognized = '';
+
+  bool _sending = false;
+  bool _recording = false;
+  bool _usingWavFallback = false;
+  bool _autoRead = false;
+  String _language = 'vi-VN';
+  String _recognized = '';
   Timer? _recordTimer;
+  Timer? _silenceTimer;
   String? _recordPath;
+  int _ttsSessionId = 0;
+  int? _speakingIndex;
+
   late final Future<void> Function() _stopCallback = _stopMedia;
 
   @override
@@ -117,7 +138,8 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     _messages.add(
       const AiMessage(
         role: 'assistant',
-        content: 'Chào bạn, mình là Nuna. Bạn muốn hỏi gì về TOEIC hoặc bài học hôm nay?',
+        content:
+            'Chào bạn, mình là Nuna. Bạn muốn hỏi gì về TOEIC hoặc bài học hôm nay?',
       ),
     );
     _tts.awaitSpeakCompletion(true);
@@ -127,6 +149,8 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
   void dispose() {
     if (identical(_stopNunaMedia, _stopCallback)) _stopNunaMedia = null;
     _recordTimer?.cancel();
+    _silenceTimer?.cancel();
+    _ttsSessionId++;
     _input.dispose();
     _scroll.dispose();
     _recorder.dispose();
@@ -138,22 +162,34 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
   Future<void> _stopMedia() async {
     _recordTimer?.cancel();
     _recordTimer = null;
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+    _ttsSessionId++;
     if (_recording) {
-      await _speech.stop();
-      final path = await _recorder.stop();
+      if (_usingWavFallback) {
+        final path = await _recorder.stop();
+        final filePath = path ?? _recordPath;
+        if (filePath != null) {
+          await File(filePath).delete().catchError((_) => File(filePath));
+        }
+        _recordPath = null;
+      } else {
+        await _speech.stop();
+      }
       _recording = false;
-      final filePath = path ?? _recordPath;
-      if (filePath != null)
-        await File(filePath).delete().catchError((_) => File(filePath));
-      _recordPath = null;
     }
     await _player.stop();
     await _tts.stop();
+    if (mounted) {
+      setState(() => _speakingIndex = null);
+    }
   }
 
   Future<void> _sendText([String? message]) async {
     final text = (message ?? _input.text).trim();
     if (text.isEmpty || _sending) return;
+
+    // Tạo history trước khi thêm câu hỏi hiện tại để không gửi trùng lượt mới nhất.
     final previous = List<AiMessage>.from(_messages);
     setState(() {
       _messages.add(AiMessage(role: 'user', content: text));
@@ -161,6 +197,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
       _sending = true;
     });
     _scrollToEnd();
+
     try {
       final response = await ref.read(aiRepositoryProvider).chat({
         'message': text,
@@ -174,13 +211,27 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
             {'role': entry.role, 'content': entry.content},
         ],
       });
-      final reply = _replyText(response);
-      if (reply.isEmpty)
+
+      final reply = (response['reply'] ?? '').toString().trim();
+      if (reply.isEmpty) {
         throw const FormatException('Phản hồi Nuna không có nội dung.');
-      setState(
-        () => _messages.add(AiMessage(role: 'assistant', content: reply)),
-      );
-      if (_autoRead) unawaited(_speak(reply));
+      }
+
+      final followUps = response['suggestedFollowUps'];
+      final nextSuggestions = followUps is List
+          ? followUps.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
+          : const <String>[];
+
+      setState(() {
+        _messages.add(AiMessage(role: 'assistant', content: reply));
+        if (nextSuggestions.isNotEmpty) {
+          _suggestions = nextSuggestions;
+        }
+      });
+
+      if (_autoRead) {
+        unawaited(_speak(reply, messageIndex: _messages.length - 1));
+      }
     } catch (e) {
       if (mounted) {
         setState(
@@ -188,7 +239,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
             AiMessage(
               role: 'assistant',
               content:
-                  'Mình chưa gửi được câu trả lời. Bạn thử lại nhé.\n\n`$e`',
+                  'Mình chưa gửi được câu trả lời lúc này.\n\n${parseApiError(e)}',
             ),
           ),
         );
@@ -199,48 +250,68 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     }
   }
 
-  String _replyText(Map<String, dynamic> response) {
-    for (final key in [
-      'assistantMessage',
-      'reply',
-      'answer',
-      'response',
-      'content',
-      'message',
-      'text',
-    ]) {
-      final value = response[key];
-      if (value is String && value.trim().isNotEmpty) return value;
-    }
-    for (final value in response.values) {
-      if (value is Map) {
-        final nested = Map<String, dynamic>.from(value);
-        final text = _replyText(nested);
-        if (text.isNotEmpty) return text;
-      }
-    }
-    return '';
-  }
-
   Future<void> _toggleMicrophone() async {
     if (_recording) {
-      await _stopAndSendVoice();
+      await _finishVoiceCapture();
       return;
     }
+
     if (ref.read(authControllerProvider).valueOrNull == null) {
-      _showNotice('Đăng nhập để sử dụng micro Nuna.');
+      AppFeedback.toast(
+        context,
+        'Đăng nhập để sử dụng tính năng giọng nói cùng Nuna.',
+        type: FeedbackType.warning,
+      );
       return;
     }
+
+    _recognized = '';
     try {
-      if (!await _recorder.hasPermission()) {
-        _showNotice('Cần cấp quyền micro để ghi âm.');
+      // Ưu tiên SpeechToText trước để nhận diện thời gian thực; nếu thiết bị không hỗ trợ mới ghi âm WAV.
+      final speechReady = await _speech.initialize(
+        onError: (_) {},
+      );
+      if (speechReady) {
+        _usingWavFallback = false;
+        setState(() => _recording = true);
+        await _speech.listen(
+          listenOptions: SpeechListenOptions(
+            localeId: _language,
+            listenFor: const Duration(seconds: 45),
+            pauseFor: const Duration(seconds: 2),
+          ),
+          onResult: (result) {
+            if (!mounted) return;
+            setState(() => _recognized = result.recognizedWords);
+            _silenceTimer?.cancel();
+            if (result.finalResult && _recognized.trim().isNotEmpty) {
+              unawaited(_finishVoiceCapture());
+            } else if (_recognized.trim().isNotEmpty) {
+              _silenceTimer = Timer(
+                const Duration(milliseconds: 1800),
+                () => unawaited(_finishVoiceCapture()),
+              );
+            }
+          },
+        );
+        _recordTimer = Timer(
+          const Duration(seconds: 45),
+          () => unawaited(_finishVoiceCapture()),
+        );
         return;
       }
-      final speechReady = await _speech.initialize(
-        onError: (error) {
-          if (mounted) _showNotice('Nhận diện giọng nói: ${error.errorMsg}');
-        },
-      );
+
+      // Fallback sang ghi âm 16kHz mono PCM WAV gửi `POST /api/ai/voice-chat`.
+      if (!await _recorder.hasPermission()) {
+        if (mounted) {
+          AppFeedback.toast(
+            context,
+            'Cần cấp quyền micro để ghi âm.',
+            type: FeedbackType.warning,
+          );
+        }
+        return;
+      }
       final path =
           '${Directory.systemTemp.path}${Platform.pathSeparator}nuna_${const Uuid().v4()}.wav';
       await _recorder.start(
@@ -251,102 +322,153 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
         ),
         path: path,
       );
+      _usingWavFallback = true;
       _recordPath = path;
-      _recognized = '';
       setState(() => _recording = true);
-      if (speechReady) {
-        await _speech.listen(
-          listenOptions: SpeechListenOptions(
-            localeId: _language,
-            listenFor: const Duration(seconds: 45),
-            pauseFor: const Duration(seconds: 4),
-          ),
-          onResult: (result) {
-            if (mounted) setState(() => _recognized = result.recognizedWords);
-          },
+      _recordTimer = Timer(
+        const Duration(seconds: 45),
+        () => unawaited(_finishVoiceCapture()),
+      );
+    } catch (e) {
+      if (mounted) {
+        setState(() => _recording = false);
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không thể khởi động micro.'),
+          type: FeedbackType.error,
         );
       }
-      _recordTimer = Timer(const Duration(seconds: 45), _stopAndSendVoice);
-    } catch (e) {
-      if (mounted) setState(() => _recording = false);
-      _showNotice('Không thể bắt đầu ghi âm: $e');
     }
   }
 
-  Future<void> _stopAndSendVoice() async {
+  Future<void> _finishVoiceCapture() async {
     if (!_recording) return;
     _recordTimer?.cancel();
     _recordTimer = null;
-    try {
+    _silenceTimer?.cancel();
+    _silenceTimer = null;
+
+    if (!_usingWavFallback) {
       await _speech.stop();
+      if (mounted) setState(() => _recording = false);
+      final transcript = _recognized.trim();
+      if (transcript.isEmpty) {
+        if (mounted) {
+          AppFeedback.toast(
+            context,
+            'Mình chưa nghe rõ câu hỏi, bạn nói lại nhé.',
+            type: FeedbackType.info,
+          );
+        }
+        return;
+      }
+      await _sendText(transcript);
+      return;
+    }
+
+    try {
       final path = await _recorder.stop() ?? _recordPath;
       if (mounted) setState(() => _recording = false);
       if (path == null) throw const FormatException('Không có tệp ghi âm.');
+
       final file = File(path);
       final length = await file.length();
       if (length == 0 || length > 4 * 1024 * 1024) {
         await file.delete().catchError((_) => file);
         throw const FormatException('Audio phải nhỏ hơn hoặc bằng 4 MiB.');
       }
-      final transcript = _recognized.trim();
-      if (transcript.isNotEmpty)
-        setState(
-          () => _messages.add(AiMessage(role: 'user', content: transcript)),
-        );
-      setState(() => _sending = true);
-      _scrollToEnd();
+
+      // Tạo lịch sử hội thoại trước khi gửi lượt giọng nói hiện tại.
       final history = _messages
           .map((m) => {'role': m.role, 'content': m.content})
           .toList();
+      setState(() => _sending = true);
+      _scrollToEnd();
+
       final response = await ref.read(aiRepositoryProvider).voiceChat(
-            audioPath: path,
-            resultId: widget.resultId,
-            questionId: widget.questionId,
-            questionNumber: widget.questionNumber,
-            pageContext: widget.pageContext,
-            historyJson: jsonEncode(history),
-            languageHint: _language,
-            clientTranscript: transcript,
-          );
-      final reply = _replyText(response);
-      final serverTranscript = (response['userTranscript'] ?? transcript)
-          .toString();
+        audioPath: path,
+        resultId: widget.resultId,
+        questionId: widget.questionId,
+        questionNumber: widget.questionNumber,
+        pageContext: widget.pageContext,
+        historyJson: jsonEncode(history),
+        languageHint: _language,
+      );
+
+      final reply = (response['reply'] ?? '').toString().trim();
+      final serverTranscript = (response['userTranscript'] ?? '')
+          .toString()
+          .trim();
+
       setState(() {
-        if (transcript.isEmpty && serverTranscript.isNotEmpty)
+        if (serverTranscript.isNotEmpty) {
           _messages.add(AiMessage(role: 'user', content: serverTranscript));
-        if (reply.isNotEmpty)
+        }
+        if (reply.isNotEmpty) {
           _messages.add(AiMessage(role: 'assistant', content: reply));
+        }
       });
-      if (reply.isEmpty)
+
+      if (reply.isEmpty) {
         throw const FormatException('Phản hồi giọng nói không có nội dung.');
-      if (_autoRead) unawaited(_speak(reply));
+      }
+      if (_autoRead) {
+        unawaited(_speak(reply, messageIndex: _messages.length - 1));
+      }
     } catch (e) {
-      _showNotice('Không gửi được giọng nói: $e');
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(e, fallback: 'Không gửi được giọng nói.'),
+          type: FeedbackType.error,
+        );
+      }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _recording = false;
           _sending = false;
         });
+      }
       final path = _recordPath;
-      if (path != null) await File(path).delete().catchError((_) => File(path));
+      if (path != null) {
+        await File(path).delete().catchError((_) => File(path));
+      }
       _recordPath = null;
       _scrollToEnd();
     }
   }
 
-  Future<void> _speak(String text) async {
+  Future<void> _speak(String text, {required int messageIndex}) async {
+    // Nếu đang đọc chính tin nhắn này thì dừng lại.
+    if (_speakingIndex == messageIndex) {
+      await _stopMedia();
+      return;
+    }
+
+    await _stopMedia();
+    final sessionId = ++_ttsSessionId;
+    if (mounted) setState(() => _speakingIndex = messageIndex);
+
     final language = _language == 'vi-VN' ? 'vi' : 'en';
-    final chunks = splitTtsText(text, 220);
-    if (chunks.isEmpty) return;
+    final cleanText = stripMarkdownForTts(text);
+    final chunks = splitTtsText(cleanText, 220);
+    if (chunks.isEmpty) {
+      if (mounted) setState(() => _speakingIndex = null);
+      return;
+    }
+
     try {
       for (final chunk in chunks) {
+        if (sessionId != _ttsSessionId || !mounted) return;
         final bytes = await ref.read(aiRepositoryProvider).tts(chunk, language);
+        if (sessionId != _ttsSessionId || !mounted) return;
         final path =
             '${Directory.systemTemp.path}${Platform.pathSeparator}nuna_tts_${const Uuid().v4()}.mp3';
         await File(path).writeAsBytes(bytes, flush: true);
         try {
           await _player.setFilePath(path);
+          if (sessionId != _ttsSessionId || !mounted) return;
           await _player.play();
         } finally {
           await File(path).delete().catchError((_) => File(path));
@@ -356,27 +478,34 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
       try {
         await _tts.setLanguage(_language);
         for (final chunk in chunks) {
+          if (sessionId != _ttsSessionId || !mounted) return;
           await _tts.speak(chunk);
         }
       } catch (e) {
-        _showNotice('Không phát được giọng đọc: $e');
+        if (mounted && sessionId == _ttsSessionId) {
+          AppFeedback.toast(
+            context,
+            parseApiError(e, fallback: 'Không phát được giọng đọc.'),
+            type: FeedbackType.warning,
+          );
+        }
+      }
+    } finally {
+      if (mounted && sessionId == _ttsSessionId) {
+        setState(() => _speakingIndex = null);
       }
     }
   }
 
-  void _showNotice(String text) {
-    if (mounted)
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
-
   void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients)
+      if (_scroll.hasClients) {
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOut,
         );
+      }
     });
   }
 
@@ -424,7 +553,8 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                     controller: _scroll,
                     padding: const EdgeInsets.all(12),
                     children: [
-                      for (final message in _messages) _messageBubble(message),
+                      for (var i = 0; i < _messages.length; i++)
+                        _messageBubble(_messages[i], i),
                       if (_sending)
                         const Padding(
                           padding: EdgeInsets.all(12),
@@ -457,7 +587,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
       children: [
         const CircleAvatar(
           backgroundColor: EditorialColors.accentSoft,
-          child: Text('🐶'),
+          child: Icon(Icons.smart_toy_outlined, color: EditorialColors.accent),
         ),
         const SizedBox(width: 10),
         const Expanded(
@@ -478,7 +608,10 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
         ),
         IconButton(
           tooltip: 'Đóng',
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            unawaited(_stopMedia());
+            Navigator.pop(context);
+          },
           icon: const Icon(Icons.close),
         ),
       ],
@@ -498,10 +631,12 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     ),
   );
 
-  Widget _messageBubble(AiMessage message) {
-    final user = message.role == 'user';
+  Widget _messageBubble(AiMessage message, int index) {
+    final isUser = message.role == 'user';
+    final isSpeaking = _speakingIndex == index;
+
     return Align(
-      alignment: user ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(
           maxWidth: MediaQuery.sizeOf(context).width * .86,
@@ -509,11 +644,11 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: user ? EditorialColors.accent : Colors.white,
-          border: user ? null : Border.all(color: EditorialColors.line),
+          color: isUser ? EditorialColors.accent : Colors.white,
+          border: isUser ? null : Border.all(color: EditorialColors.line),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: user
+        child: isUser
             ? Text(
                 message.content,
                 style: const TextStyle(color: Colors.white, height: 1.45),
@@ -542,24 +677,45 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                       ),
                     ),
                   ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      tooltip: 'Sao chép',
-                      onPressed: () async {
-                        await Clipboard.setData(
-                          ClipboardData(text: message.content),
-                        );
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Đã sao chép câu trả lời.'),
-                            ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Nuna',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: EditorialColors.muted,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: () =>
+                            _speak(message.content, messageIndex: index),
+                        icon: Icon(
+                          isSpeaking ? Icons.stop : Icons.volume_up_outlined,
+                          size: 16,
+                        ),
+                        label: Text(isSpeaking ? 'Dừng' : 'Đọc'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(
+                            ClipboardData(text: message.content),
                           );
-                        }
-                      },
-                      icon: const Icon(Icons.copy_outlined, size: 18),
-                    ),
+                          if (mounted) {
+                            AppFeedback.toast(
+                              context,
+                              'Đã sao chép câu trả lời.',
+                              type: FeedbackType.success,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.copy_outlined, size: 16),
+                        label: const Text('Chép'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -585,7 +741,9 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
                 onSubmitted: (_) => _sendText(),
                 decoration: InputDecoration(
                   hintText: _recording
-                      ? 'Đang nghe… $_recognized'
+                      ? (_recognized.isNotEmpty
+                            ? _recognized
+                            : 'Đang lắng nghe…')
                       : 'Nhập câu hỏi hoặc bấm Micro để nói…',
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -613,13 +771,13 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Row(
           children: [
             SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 'vi-VN', label: Text('Mic Việt')),
-                ButtonSegment(value: 'en-US', label: Text('Mic Anh')),
+                ButtonSegment(value: 'vi-VN', label: Text('Tiếng Việt')),
+                ButtonSegment(value: 'en-US', label: Text('Tiếng Anh')),
               ],
               selected: {_language},
               showSelectedIcon: false,
@@ -642,6 +800,15 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
   );
 }
 
+/// Loại bỏ ký tự Markdown cơ bản trước khi gửi sang dịch vụ TTS để giọng đọc tự nhiên hơn.
+String stripMarkdownForTts(String text) => text
+    .replaceAll(RegExp(r'```[\s\S]*?```'), ' ')
+    .replaceAll(RegExp(r'`([^`]*)`'), r'$1')
+    .replaceAll(RegExp(r'[#*_~>]'), ' ')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// Chia nhỏ văn bản thành từng đoạn ngắn (`<= maximum` ký tự) theo ranh giới câu.
 List<String> splitTtsText(String text, int maximum) {
   final sentences = text.split(RegExp(r'(?<=[.!?])\s+'));
   final chunks = <String>[];
@@ -660,11 +827,11 @@ List<String> splitTtsText(String text, int maximum) {
       remaining = remaining.substring(end).trim();
     }
     if (remaining.isEmpty) continue;
-    if (current.isEmpty)
+    if (current.isEmpty) {
       current = remaining;
-    else if (current.length + remaining.length + 1 <= maximum)
+    } else if (current.length + remaining.length + 1 <= maximum) {
       current = '$current $remaining';
-    else {
+    } else {
       chunks.add(current);
       current = remaining;
     }

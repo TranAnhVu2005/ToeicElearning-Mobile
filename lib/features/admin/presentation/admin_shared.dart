@@ -3,17 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/utils/role_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
 import '../../auth/application/auth_controller.dart';
 
-List<Map<String, dynamic>> adminList(dynamic value) {
-  return ApiClient.listData(value);
-}
+/// Trích xuất danh sách bản ghi từ phản hồi phân trang cho các màn hình quản trị.
+List<Map<String, dynamic>> adminList(dynamic value) => ApiClient.listData(value);
 
 String adminId(Map<String, dynamic> value) =>
     '${value['id'] ?? value['userId'] ?? value['paymentId'] ?? value['applicationId'] ?? value['testId'] ?? ''}';
 
+/// Lớp nền dùng chung cho 5 màn hình Quản trị (`Dashboard`, `Users`, `Tests`, `Payments`, `TeacherApplications`):
+/// - Tự động kiểm tra quyền `ROLE_ADMIN`.
+/// - Quản lý phân trang chuẩn theo `ApiPage` (`isLast`, `totalPages`).
+/// - Cung cấp thanh điều hướng giữa các tab quản trị và `runAction` xử lý lỗi chuẩn hóa.
 abstract class AdminScreenState<T extends ConsumerStatefulWidget>
     extends ConsumerState<T> {
   bool loading = true;
@@ -21,21 +27,25 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
   List<Map<String, dynamic>> rows = [];
   Map<String, dynamic> summary = {};
   int page = 1;
+  int totalPages = 1;
+  bool isLastPage = true;
   String filter = 'ALL';
   String keyword = '';
 
   String get title;
   Future<void> load();
 
-  bool get isAdmin {
-    final user = ref.read(authControllerProvider).valueOrNull ?? const {};
-    final roles = '${user['roles'] ?? user['authorities'] ?? ''}';
-    return user['role'] == 'ROLE_ADMIN' || roles.contains('ROLE_ADMIN');
-  }
+  bool get isAdmin =>
+      RoleUtils.isAdmin(ref.read(authControllerProvider).valueOrNull);
 
   Future<void> loadSafely(Future<void> Function() action) async {
-    if (mounted) setState(() { loading = true; error = null; });
-    if (!isAdmin) {
+    if (mounted) {
+      setState(() {
+        loading = true;
+        error = null;
+      });
+    }
+    if (!RoleUtils.isAdmin(ref.read(authControllerProvider).valueOrNull)) {
       if (mounted) setState(() => loading = false);
       return;
     }
@@ -47,106 +57,159 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
     if (mounted) setState(() => loading = false);
   }
 
+  /// Cập nhật `rows` và metadata phân trang từ `ApiPage`.
+  void applyPage(dynamic response) {
+    final parsed = ApiClient.pageData(response);
+    rows = parsed.content;
+    page = parsed.pageNumber;
+    totalPages = parsed.totalPages;
+    isLastPage = parsed.isLast;
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(title),
-      actions: [
-        IconButton(onPressed: load, icon: const Icon(Icons.refresh), tooltip: 'Làm mới'),
+  Widget build(BuildContext context) {
+    final admin = RoleUtils.isAdmin(
+      ref.watch(authControllerProvider).valueOrNull,
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        actions: [
+          IconButton(
+            onPressed: load,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Làm mới',
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: RefreshIndicator(
+          onRefresh: load,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              adminNavigation(context),
+              if (!admin)
+                SizedBox(
+                  height: 220,
+                  child: ErrorView(
+                    message: 'Chức năng này chỉ dành cho Quản trị viên.',
+                    onRetry: () => context.go('/'),
+                  ),
+                )
+              else if (loading)
+                const Padding(
+                  padding: EdgeInsets.all(48),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (error != null)
+                SizedBox(
+                  height: 220,
+                  child: ErrorView(
+                    message: parseApiError(
+                      error!,
+                      fallback: 'Không tải được dữ liệu quản trị.',
+                    ),
+                    onRetry: load,
+                  ),
+                )
+              else ...[
+                ...buildContent(context),
+                if (rows.isEmpty && summary.isEmpty)
+                  const SizedBox(
+                    height: 220,
+                    child: EmptyView(message: 'Chưa có dữ liệu.'),
+                  ),
+                if (rows.isNotEmpty) pagination(),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> buildContent(BuildContext context);
+
+  Widget pagination() => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        SizedBox(
+          height: 48,
+          child: OutlinedButton(
+            onPressed: page <= 1 || loading
+                ? null
+                : () {
+                    page--;
+                    load();
+                  },
+            child: const Text('Trang trước'),
+          ),
+        ),
+        Text('Trang $page / $totalPages'),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton(
+            onPressed: isLastPage || loading
+                ? null
+                : () {
+                    page++;
+                    load();
+                  },
+            child: const Text('Trang sau'),
+          ),
+        ),
       ],
     ),
-    body: SafeArea(
-      child: RefreshIndicator(
-        onRefresh: load,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [
-            adminNavigation(context),
-            if (!isAdmin)
-              const SizedBox(
-                height: 220,
-                child: ErrorView(
-                  message: 'Chức năng này chỉ dành cho ROLE_ADMIN.',
-                  onRetry: _ignoreAdminRetry,
-                ),
-              )
-            else if (loading)
-              const Padding(
-                padding: EdgeInsets.all(48),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (error != null)
-              SizedBox(
-                height: 220,
-                child: ErrorView(message: 'Không tải được dữ liệu quản trị.', onRetry: load),
-              )
-            else ...[
-              ...buildContent(context),
-              if (rows.isEmpty && summary.isEmpty)
-                const SizedBox(height: 220, child: EmptyView(message: 'Chưa có dữ liệu.')),
-              if (rows.isNotEmpty) pagination(),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-
-  List<Widget> buildContent(BuildContext context) => [
-    for (final item in summary.entries)
-      Card(child: ListTile(title: Text(item.key), subtitle: Text('${item.value}'))),
-    for (final row in rows)
-      Card(
-        child: ListTile(
-          title: Text('${row['title'] ?? row['userName'] ?? row['productNameSnapshot'] ?? row['statement'] ?? 'Bản ghi ${adminId(row)}'}'),
-          subtitle: Text(row.toString()),
-        ),
-      ),
-  ];
-
-  Widget pagination() => Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      OutlinedButton(
-        onPressed: page <= 1 ? null : () { page--; load(); },
-        child: const Text('Trang trước'),
-      ),
-      Text('Trang $page'),
-      OutlinedButton(
-        onPressed: rows.length < 20 ? null : () { page++; load(); },
-        child: const Text('Trang sau'),
-      ),
-    ],
   );
 
   Widget adminNavigation(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
-    child: Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        _link(context, 'Tổng quan', '/admin/dashboard'),
-        _link(context, 'Người dùng', '/admin/users'),
-        _link(context, 'Đề thi', '/admin/tests'),
-        _link(context, 'Thanh toán', '/admin/payments'),
-        _link(context, 'Hồ sơ giáo viên', '/admin/teacher-applications'),
-      ],
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final item in const [
+            ('Tổng quan', '/admin/dashboard'),
+            ('Người dùng', '/admin/users'),
+            ('Đề thi', '/admin/tests'),
+            ('Thanh toán', '/admin/payments'),
+            ('Hồ sơ giáo viên', '/admin/teacher-applications'),
+          ])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: OutlinedButton(
+                onPressed: () => context.go(item.$2),
+                child: Text(item.$1),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 
-  Widget _link(BuildContext context, String label, String route) =>
-      OutlinedButton(onPressed: () => context.go(route), child: Text(label));
-
-  Future<void> runAction(Future<dynamic> Function() action, {String success = 'Đã cập nhật.'}) async {
+  Future<void> runAction(
+    Future<dynamic> Function() action, {
+    String success = 'Đã cập nhật.',
+  }) async {
     try {
       await action();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+      if (mounted) {
+        AppFeedback.toast(context, success, type: FeedbackType.success);
+      }
       await load();
     } catch (exception) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$exception')));
+      if (mounted) {
+        AppFeedback.toast(
+          context,
+          parseApiError(exception),
+          type: FeedbackType.error,
+        );
+      }
     }
   }
 }
-
-void _ignoreAdminRetry() {}

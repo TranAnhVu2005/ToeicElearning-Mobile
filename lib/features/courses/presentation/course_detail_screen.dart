@@ -1,22 +1,29 @@
-// ignore_for_file: curly_braces_in_flow_control_structures
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/editorial_colors.dart';
+import '../../../core/theme/editorial_typography.dart';
+import '../../../core/utils/date_time_utils.dart';
+import '../../../core/utils/error_utils.dart';
+import '../../../core/utils/role_utils.dart';
+import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
-import '../../../core/widgets/app_feedback.dart';
 import '../../auth/application/auth_controller.dart';
-import '../data/courses_repository.dart';
 import '../../payments/data/payments_repository.dart';
 import '../../results/data/results_repository.dart';
+import '../data/courses_repository.dart';
 
+/// Màn hình Chi tiết đề thi:
+/// Hiển thị quyền truy cập (Miễn phí / VIP kèm nút mở khóa PayOS),
+/// 4 tab (Luyện tập từng phần, Làm Full Test, Chép chính tả, Thảo luận)
+/// và lịch sử làm bài của riêng đề đang mở.
 class CourseDetailScreen extends ConsumerStatefulWidget {
   const CourseDetailScreen({super.key, required this.testId});
   final String testId;
+
   @override
   ConsumerState<CourseDetailScreen> createState() => _CourseDetailScreenState();
 }
@@ -32,9 +39,15 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Object? _commentsError;
   Object? _historyError;
   int _tab = 0;
-  int _selectedPart = 1;
-  int _duration = 0;
+
+  // Cấu hình Luyện tập từng phần: chọn nhiều Part và nhập giới hạn phút (1-300 hoặc 0/trống = không giới hạn).
+  final Set<int> _selectedParts = {1};
+  final _durationController = TextEditingController();
+
+  // Cấu hình Nghe chép chính tả.
   final Set<int> _dictationParts = {1, 2, 3, 4};
+  double _dictationSpeed = 1.0;
+
   final _commentController = TextEditingController();
   bool _posting = false;
   bool _historyLoaded = false;
@@ -58,7 +71,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _error = null;
     });
     try {
-      _access = await ref.read(coursesRepositoryProvider).access(widget.testId);
+      _access = await ref
+          .read(coursesRepositoryProvider)
+          .access(widget.testId);
     } catch (e) {
       _error = e;
     }
@@ -71,7 +86,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _commentsError = null;
     });
     try {
-      _comments = await ref.read(coursesRepositoryProvider).comments(widget.testId);
+      _comments = await ref
+          .read(coursesRepositoryProvider)
+          .comments(widget.testId);
     } catch (e) {
       _commentsError = e;
     }
@@ -86,7 +103,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       _historyError = null;
     });
     try {
-      _history = await ref.read(resultsRepositoryProvider).history(testId: widget.testId);
+      _history = await ref
+          .read(resultsRepositoryProvider)
+          .history(testId: widget.testId);
     } catch (e) {
       _historyError = e;
     }
@@ -96,12 +115,14 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Future<void> _refresh() async {
     await _loadAccess();
     if (_tab == 3) await _loadComments();
-    if (ref.read(authControllerProvider).valueOrNull != null)
+    if (ref.read(authControllerProvider).valueOrNull != null) {
       await _loadHistory();
+    }
   }
 
   @override
   void dispose() {
+    _durationController.dispose();
     _commentController.dispose();
     _editController.dispose();
     super.dispose();
@@ -138,7 +159,10 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                     SizedBox(
                       height: 400,
                       child: ErrorView(
-                        message: 'Không tải được thông tin đề thi.',
+                        message: parseApiError(
+                          _error!,
+                          fallback: 'Không tải được thông tin đề thi.',
+                        ),
                         onRetry: _loadAccess,
                       ),
                     ),
@@ -171,8 +195,14 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     final access = _access ?? {};
     final vip = access['isVip'] == true;
     final title = (access['titleTest'] ?? 'Đề thi TOEIC').toString();
-    final price = access['vipPriceVnd'];
-    final allowed = access['hasAccess'] == true || !vip;
+    final priceText = access['vipPriceVnd'] != null
+        ? DateTimeUtils.formatVnd(access['vipPriceVnd'])
+        : '';
+    final isAdmin = RoleUtils.isAdmin(
+      ref.watch(authControllerProvider).valueOrNull,
+    );
+    final allowed = access['hasAccess'] == true || !vip || isAdmin;
+
     return Container(
       color: EditorialColors.secondary,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -191,10 +221,11 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
               const _Tag('Bộ đề TOEIC'),
               _Tag(
                 vip
-                    ? 'VIP · ${price == null ? '' : '${NumberFormat('#,##0', 'vi_VN').format(price)} đ'}'
+                    ? 'VIP${priceText.isEmpty ? '' : ' · $priceText'}'
                     : 'Miễn phí',
                 accent: vip,
               ),
+              if (vip && allowed) const _Tag('Đã mở khóa', accent: true),
             ],
           ),
           const SizedBox(height: 8),
@@ -216,9 +247,11 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                 color: EditorialColors.accentSoft,
                 border: Border.all(color: EditorialColors.line),
               ),
-              child: const Text(
-                'Đề thi VIP. Tài khoản hiện tại chưa có quyền truy cập.',
-                style: TextStyle(color: EditorialColors.text),
+              child: Text(
+                vip
+                    ? 'Đề thi VIP. Tài khoản hiện tại chưa mở khóa đề này.'
+                    : 'Bạn hiện chưa có quyền truy cập đề thi này.',
+                style: const TextStyle(color: EditorialColors.text),
               ),
             ),
           ],
@@ -227,15 +260,21 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             'Điểm quy đổi hiển thị hiện là ước tính; kết quả có thể khác bảng scaled score chính thức của từng đề TOEIC.',
             style: TextStyle(color: EditorialColors.muted, height: 1.4),
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              onPressed: () => _buyVip(),
-              icon: const Icon(Icons.lock_open_outlined),
-              label: const Text('Mua quyền truy cập đề thi'),
+          if (vip && !allowed && !isAdmin) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                onPressed: _buyVip,
+                icon: const Icon(Icons.lock_open_outlined),
+                label: Text(
+                  priceText.isEmpty
+                      ? 'Mở khóa đề VIP'
+                      : 'Mở khóa đề VIP — $priceText',
+                ),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -244,6 +283,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Widget _tabs() => SizedBox(
     height: 58,
     child: ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       scrollDirection: Axis.horizontal,
       children: [
         for (var i = 0; i < 4; i++)
@@ -261,8 +301,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
               selected: _tab == i,
               onSelected: (_) {
                 setState(() => _tab = i);
-                if (i == 3 && _comments.isEmpty && _commentsError == null)
+                if (i == 3 && _comments.isEmpty && _commentsError == null) {
                   _loadComments();
+                }
               },
             ),
           ),
@@ -270,18 +311,12 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     ),
   );
 
-  Widget _tabBody(Map<String, dynamic>? user) {
-    switch (_tab) {
-      case 0:
-        return _partTab(user);
-      case 1:
-        return _fullTab(user);
-      case 2:
-        return _dictationTab(user);
-      default:
-        return _commentsTab(user);
-    }
-  }
+  Widget _tabBody(Map<String, dynamic>? user) => switch (_tab) {
+    0 => _partTab(user),
+    1 => _fullTab(user),
+    2 => _dictationTab(user),
+    _ => _commentsTab(user),
+  };
 
   Widget _panel(Widget child) => Card(
     elevation: 0,
@@ -308,31 +343,47 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             for (var part = 1; part <= 7; part++)
               SizedBox(
                 height: 48,
-                child: ChoiceChip(
+                child: FilterChip(
                   label: Text('Part $part'),
-                  selected: _selectedPart == part,
-                  onSelected: (_) => setState(() => _selectedPart = part),
+                  selected: _selectedParts.contains(part),
+                  onSelected: (selected) => setState(() {
+                    if (selected) {
+                      _selectedParts.add(part);
+                    } else {
+                      _selectedParts.remove(part);
+                    }
+                  }),
                 ),
               ),
+            SizedBox(
+              height: 48,
+              child: FilterChip(
+                label: const Text('Chọn tất cả'),
+                selected: _selectedParts.length == 7,
+                onSelected: (selected) => setState(() {
+                  _selectedParts
+                    ..clear()
+                    ..addAll(selected ? [1, 2, 3, 4, 5, 6, 7] : []);
+                }),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
-        DropdownButtonFormField<int>(
-          initialValue: _duration,
-          decoration: const InputDecoration(labelText: 'Giới hạn thời gian'),
-          items: const [
-            DropdownMenuItem(value: 0, child: Text('Không giới hạn')),
-            DropdownMenuItem(value: 15, child: Text('15 phút')),
-            DropdownMenuItem(value: 30, child: Text('30 phút')),
-            DropdownMenuItem(value: 45, child: Text('45 phút')),
-          ],
-          onChanged: (v) => setState(() => _duration = v ?? 0),
+        TextField(
+          controller: _durationController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          decoration: const InputDecoration(
+            labelText: 'Giới hạn thời gian (phút)',
+            hintText: '1–300 phút (để trống hoặc 0 = Không giới hạn)',
+          ),
         ),
         const SizedBox(height: 16),
         SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: () => _begin(user, 'Luyện tập từng phần'),
+            onPressed: () => _begin(user),
             child: const Text('Bắt đầu luyện tập'),
           ),
         ),
@@ -345,7 +396,8 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Notice(
-          text: 'Sẵn sàng để bắt đầu Full Test. Bạn cần dành ra 120 phút cho bài thi 200 câu.',
+          text:
+              'Sẵn sàng để bắt đầu Full Test. Bạn cần dành ra 120 phút cho bài thi 200 câu.',
         ),
         const SizedBox(height: 12),
         const Text('Tốc độ phát âm thanh mặc định: Bình thường (1.0×)'),
@@ -353,7 +405,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
         SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: () => _begin(user, 'Full Test'),
+            onPressed: () => _begin(user),
             child: const Text('Bắt đầu làm Full Test (200 câu)'),
           ),
         ),
@@ -406,10 +458,24 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
           ],
         ),
         const SizedBox(height: 16),
+        DropdownButtonFormField<double>(
+          initialValue: _dictationSpeed,
+          decoration: const InputDecoration(
+            labelText: 'Tốc độ phát âm thanh mặc định',
+          ),
+          items: const [
+            DropdownMenuItem(value: 0.75, child: Text('0.75× (Chậm)')),
+            DropdownMenuItem(value: 1.0, child: Text('1.0× (Chuẩn)')),
+            DropdownMenuItem(value: 1.25, child: Text('1.25× (Nhanh vừa)')),
+            DropdownMenuItem(value: 1.5, child: Text('1.5× (Nhanh)')),
+          ],
+          onChanged: (value) => setState(() => _dictationSpeed = value ?? 1.0),
+        ),
+        const SizedBox(height: 16),
         SizedBox(
           height: 48,
           child: FilledButton(
-            onPressed: () => _begin(user, 'Chép chính tả'),
+            onPressed: () => _begin(user),
             child: const Text('Bắt đầu chép chính tả'),
           ),
         ),
@@ -417,41 +483,92 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     ),
   );
 
-  void _begin(Map<String, dynamic>? user, String activity) {
+  void _begin(Map<String, dynamic>? user) {
+    if (_tab == 0 && _selectedParts.isEmpty) {
+      AppFeedback.toast(
+        context,
+        'Vui lòng chọn ít nhất một Part để luyện tập.',
+        type: FeedbackType.warning,
+      );
+      return;
+    }
     if (_tab == 2 && _dictationParts.isEmpty) {
-      AppFeedback.toast(context, 'Vui lòng chọn ít nhất một Part.');
+      AppFeedback.toast(
+        context,
+        'Vui lòng chọn ít nhất một Part Listening.',
+        type: FeedbackType.warning,
+      );
       return;
     }
+
+    int? durationMinutes;
+    if (_tab == 0) {
+      final raw = _durationController.text.trim();
+      if (raw.isNotEmpty) {
+        final parsed = int.tryParse(raw);
+        if (parsed == null || parsed < 0 || parsed > 300) {
+          AppFeedback.toast(
+            context,
+            'Thời gian giới hạn phải từ 1 đến 300 phút (hoặc để trống / 0 để không giới hạn).',
+            type: FeedbackType.warning,
+          );
+          return;
+        }
+        durationMinutes = parsed == 0 ? null : parsed;
+      }
+    }
+
     if (user == null) {
-      context.push('/login');
+      context.push(
+        '/login?from=${Uri.encodeComponent('/courses/${widget.testId}')}',
+      );
       return;
     }
-    if (_access?['hasAccess'] == false && _access?['isVip'] == true) {
+
+    final allowed =
+        _access?['hasAccess'] == true || _access?['isVip'] != true;
+    if (!allowed) {
       AppFeedback.toast(
         context,
         'Tài khoản chưa có quyền truy cập đề thi này.',
+        type: FeedbackType.warning,
       );
       return;
     }
+
     if (_tab == 2) {
+      final parts = (_dictationParts.toList()..sort()).join(',');
       context.push(
-        '/courses/${widget.testId}/dictation?parts=${_dictationParts.join(',')}',
+        '/courses/${widget.testId}/dictation?parts=$parts&speed=$_dictationSpeed',
       );
       return;
     }
-    final uri = _tab == 0
-        ? '/exam/take/${widget.testId}?part=$_selectedPart'
-        : '/exam/take/${widget.testId}';
-    context.push(uri);
+
+    if (_tab == 0) {
+      final parts = (_selectedParts.toList()..sort()).join(',');
+      final durationParam = durationMinutes != null
+          ? '&duration=$durationMinutes'
+          : '';
+      context.push(
+        '/courses/${widget.testId}/take?mode=part&parts=$parts$durationParam',
+      );
+      return;
+    }
+
+    context.push('/courses/${widget.testId}/take?mode=fulltest&duration=120');
   }
 
   Future<void> _buyVip() async {
     if (ref.read(authControllerProvider).valueOrNull == null) {
-      context.push('/login');
+      context.push(
+        '/login?from=${Uri.encodeComponent('/courses/${widget.testId}')}',
+      );
       return;
     }
     try {
-      final checkout = await ref.read(paymentsRepositoryProvider).checkoutVip(widget.testId);
+      final checkout = await ref
+          .read(paymentsRepositoryProvider)
+          .checkoutVip(widget.testId);
       final transactionReference = (checkout['transactionReference'] ?? '')
           .toString();
       final checkoutUrl = (checkout['checkoutUrl'] ?? '').toString();
@@ -466,23 +583,30 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
         extra: {'checkoutUrl': checkoutUrl, 'testId': widget.testId},
       );
     } catch (e) {
-      if (mounted) AppFeedback.toast(context, 'Không tạo được thanh toán: $e');
+      if (mounted) {
+        AppFeedback.toast(context, parseApiError(e), type: FeedbackType.error);
+      }
     }
   }
 
   Widget _commentsTab(Map<String, dynamic>? user) {
-    if (_commentsLoading)
+    if (_commentsLoading) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(32),
           child: CircularProgressIndicator(),
         ),
       );
-    if (_commentsError != null)
+    }
+    if (_commentsError != null) {
       return ErrorView(
-        message: 'Không tải được bình luận.',
+        message: parseApiError(
+          _commentsError!,
+          fallback: 'Không tải được bình luận.',
+        ),
         onRetry: _loadComments,
       );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -505,7 +629,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                 maxLength: 2000,
                 enabled: user != null && !_posting,
                 decoration: InputDecoration(
-                  hintText: user == null ? 'Đăng nhập để tham gia thảo luận.' : 'Chia sẻ cảm nghĩ, câu hỏi hoặc kinh nghiệm giải đề của bạn...',
+                  hintText: user == null
+                      ? 'Đăng nhập để tham gia thảo luận.'
+                      : 'Chia sẻ cảm nghĩ, câu hỏi hoặc kinh nghiệm giải đề của bạn...',
                   alignLabelWithHint: true,
                 ),
               ),
@@ -536,16 +662,24 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Future<void> _addComment() async {
     final content = _commentController.text.trim();
     if (content.isEmpty || content.length > 2000) {
-      AppFeedback.toast(context, 'Bình luận phải có từ 1 đến 2000 ký tự.');
+      AppFeedback.toast(
+        context,
+        'Bình luận phải có từ 1 đến 2000 ký tự.',
+        type: FeedbackType.warning,
+      );
       return;
     }
     setState(() => _posting = true);
     try {
-      await ref.read(coursesRepositoryProvider).addComment(widget.testId, content);
+      await ref
+          .read(coursesRepositoryProvider)
+          .addComment(widget.testId, content);
       _commentController.clear();
       await _loadComments();
     } catch (e) {
-      if (mounted) AppFeedback.toast(context, e.toString());
+      if (mounted) {
+        AppFeedback.toast(context, parseApiError(e), type: FeedbackType.error);
+      }
     } finally {
       if (mounted) setState(() => _posting = false);
     }
@@ -558,9 +692,10 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     final owner =
         user != null &&
         comment['authorId']?.toString() == user['id']?.toString();
-    final admin = user?['role'] == 'ROLE_ADMIN';
+    final admin = RoleUtils.isAdmin(user);
     final editing = _editingId == comment['id']?.toString();
     final authorName = (comment['authorName'] ?? 'Người dùng').toString();
+
     return _panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,6 +719,8 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
               ),
               if (comment['authorRole'] == 'ROLE_ADMIN')
                 const _Tag('Quản trị viên'),
+              if (comment['authorRole'] == 'ROLE_TEACHER')
+                const _Tag('Giáo viên', accent: true),
               if (owner || admin)
                 PopupMenuButton<String>(
                   tooltip: 'Tùy chọn bình luận',
@@ -591,9 +728,10 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                     if (value == 'edit') _editComment(comment);
                     if (value == 'delete') _deleteComment(comment);
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'edit', child: Text('Sửa')),
-                    PopupMenuItem(value: 'delete', child: Text('Xóa')),
+                  itemBuilder: (_) => [
+                    if (owner)
+                      const PopupMenuItem(value: 'edit', child: Text('Sửa')),
+                    const PopupMenuItem(value: 'delete', child: Text('Xóa')),
                   ],
                 ),
             ],
@@ -633,7 +771,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             ),
           const SizedBox(height: 6),
           Text(
-            (comment['createdAt'] ?? '').toString(),
+            DateTimeUtils.formatDateTime(comment['createdAt']),
             style: const TextStyle(fontSize: 12, color: EditorialColors.muted),
           ),
         ],
@@ -651,15 +789,23 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
   Future<void> _saveEdit(Map<String, dynamic> comment) async {
     final content = _editController.text.trim();
     if (content.isEmpty || content.length > 2000) {
-      AppFeedback.toast(context, 'Bình luận phải có từ 1 đến 2000 ký tự.');
+      AppFeedback.toast(
+        context,
+        'Bình luận phải có từ 1 đến 2000 ký tự.',
+        type: FeedbackType.warning,
+      );
       return;
     }
     try {
-      await ref.read(coursesRepositoryProvider).updateComment(comment['id'].toString(), content);
+      await ref
+          .read(coursesRepositoryProvider)
+          .updateComment(comment['id'].toString(), content);
       setState(() => _editingId = null);
       await _loadComments();
     } catch (e) {
-      if (mounted) AppFeedback.toast(context, e.toString());
+      if (mounted) {
+        AppFeedback.toast(context, parseApiError(e), type: FeedbackType.error);
+      }
     }
   }
 
@@ -669,33 +815,44 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
       title: 'Xóa bình luận',
       message: 'Bạn có chắc muốn xóa bình luận này?',
       confirmLabel: 'Xóa',
+      destructive: true,
     );
     if (confirmed != true) return;
     try {
-      await ref.read(coursesRepositoryProvider).deleteComment(comment['id'].toString());
+      await ref
+          .read(coursesRepositoryProvider)
+          .deleteComment(comment['id'].toString());
       await _loadComments();
     } catch (e) {
-      if (mounted) AppFeedback.toast(context, e.toString());
+      if (mounted) {
+        AppFeedback.toast(context, parseApiError(e), type: FeedbackType.error);
+      }
     }
   }
 
   Widget _historySection() {
-    if (_historyLoading)
+    if (_historyLoading) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: CircularProgressIndicator(),
         ),
       );
-    if (_historyError != null)
+    }
+    if (_historyError != null) {
       return ErrorView(
-        message: 'Không tải được lịch sử làm bài.',
+        message: parseApiError(
+          _historyError!,
+          fallback: 'Không tải được lịch sử làm bài.',
+        ),
         onRetry: _loadHistory,
       );
-    if (_history.isEmpty)
+    }
+    if (_history.isEmpty) {
       return _panel(
         const EmptyView(message: 'Chưa có kết quả làm bài cho đề này.'),
       );
+    }
     return _panel(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -705,19 +862,46 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const Divider(),
-          for (final row in _history)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                '${row['score'] ?? row['correctCount'] ?? '—'} / ${row['totalQuestions'] ?? '—'} câu',
-              ),
-              subtitle: Text(
-                'Nghe ${row['listeningScore'] ?? '—'}  ·  Đọc ${row['readingScore'] ?? '—'}  ·  ${(row['createdAt'] ?? row['submittedAt'] ?? row['testDate'] ?? '').toString()}',
-              ),
-              trailing: Text((row['scoreType'] ?? '').toString()),
-            ),
+          for (final row in _history) _HistoryRowTile(row: row, testId: widget.testId),
         ],
       ),
+    );
+  }
+}
+
+class _HistoryRowTile extends StatelessWidget {
+  const _HistoryRowTile({required this.row, required this.testId});
+  final Map<String, dynamic> row;
+  final String testId;
+
+  @override
+  Widget build(BuildContext context) {
+    final resultId = row['id']?.toString() ?? '';
+    final scoreType = (row['scoreType'] ?? '').toString();
+    final isScaled = scoreType == 'ESTIMATED_SCALED';
+    final score = row['score'] ?? row['correctCount'] ?? 0;
+    final total = row['totalQuestions'] ?? 0;
+    final lc = row['listeningScore'];
+    final rc = row['readingScore'];
+    final dateText = DateTimeUtils.formatDateTime(row['createdAt']);
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        isScaled ? '$score / 990 điểm (Ước tính)' : '$score / $total câu đúng',
+        style: const TextStyle(
+          fontWeight: FontWeight.w700,
+          fontFeatures: EditorialTypography.tabularFigures,
+        ),
+      ),
+      subtitle: Text(
+        '${isScaled && lc != null && rc != null ? 'Nghe $lc · Đọc $rc · ' : ''}$dateText',
+        style: const TextStyle(fontSize: 13, color: EditorialColors.muted),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: resultId.isEmpty
+          ? null
+          : () => context.push('/results/$resultId?testId=$testId'),
     );
   }
 }
@@ -726,6 +910,7 @@ class _Tag extends StatelessWidget {
   const _Tag(this.label, {this.accent = false});
   final String label;
   final bool accent;
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -747,6 +932,7 @@ class _Tag extends StatelessWidget {
 class _Notice extends StatelessWidget {
   const _Notice({required this.text});
   final String text;
+
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(12),

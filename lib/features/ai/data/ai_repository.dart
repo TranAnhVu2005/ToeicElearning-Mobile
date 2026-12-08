@@ -8,6 +8,7 @@ final aiRepositoryProvider = Provider(
   (ref) => AiRepository(ref.watch(apiClientProvider)),
 );
 
+/// Repository giao tiếp với các API Trợ lý AI Nuna (`/api/ai/chat`, `/voice-chat`, `/tts`).
 class AiRepository {
   const AiRepository(this._api);
   final ApiClient _api;

@@ -1,7 +1,14 @@
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:toeicl_elearning_mobile/app.dart';
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('vi_VN');
+    dotenv.testLoad(fileInput: 'API_BASE_URL=http://10.0.2.2:8080/api');
+  });
+
   testWidgets('TOEIC Learning opens with bottom navigation', (tester) async {
     await tester.pumpWidget(const ToeicLearningApp());
     await tester.pumpAndSettle();

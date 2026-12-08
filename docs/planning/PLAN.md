@@ -1,6 +1,6 @@
 # PLAN — Lộ trình triển khai ứng dụng Flutter TOEIC Learning
 
-> Thực hiện tuần tự từng Phase. Không chuyển Phase tiếp theo khi tiêu chí hoàn thành (DoD) của Phase hiện tại chưa đạt.
+> Toàn bộ Phase 0 → Phase 7 đã được triển khai hoàn chỉnh trong `lib/`. Tài liệu này lưu lại lộ trình và tiêu chí nghiệm thu của từng giai đoạn.
 
 ## Phase 0: Khởi tạo dự án & Core Nền tảng
 - **Công việc:** Khởi tạo project Flutter, cấu hình `pubspec.yaml`, khai báo assets (`assets/images/`), tạo `Env` đọc `--dart-define`, cấu hình cleartext dev (`AndroidManifest` debug / `Info.plist`), thiết lập Editorial Theme (`Gelasio`, `Ubuntu Mono`, palette, `tabularFigures`), `DioClient` + Interceptor (`401` & `403-2009`), `SecureTokenStorage`, `GoRouter` shell (BottomNav 5 mục), và các widget dùng chung (`Toast`, `Modal`, `EmptyView`, `ErrorView`).
@@ -11,7 +11,7 @@
 - **Tiêu chí hoàn thành:** Đăng nhập/đăng ký/Google OAuth thành công; token lưu trong `flutter_secure_storage`; khi Admin khóa tài khoản từ web thì app tự đăng xuất về `/login?locked=true` ở request kế tiếp.
 
 ## Phase 2: Trang chủ, Danh mục đề & Chi tiết đề
-- **Công việc:** `HomeScreen` (Hero 4 slide có play/pause & `disableAnimations`, Lộ trình, tối đa 2 Đề nổi bật, Bảng 7 Parts), `CoursesScreen` (tìm kiếm, lọc `ALL`/`FULL`/`LISTENING`/`READING`, phân trang + `RefreshIndicator`), `CourseDetailScreen` (4 tab, kiểm tra quyền VIP, lịch sử đề, CRUD bình luận `TestComment` có modal xác nhận xóa).
+- **Công việc:** `HomeScreen` (Hero 4 slide có play/pause & `disableAnimations`, Lộ trình, tối đa 2 Đề nổi bật, Bảng 7 Parts), `CoursesScreen` (tìm kiếm, lọc `ALL`/`FULL`/`LISTENING`/`READING`, lọc gói `isVip`, sắp xếp, phân trang 10 đề/trang + `RefreshIndicator`), `CourseDetailScreen` (4 tab, kiểm tra quyền VIP, lịch sử đề, CRUD bình luận `TestComment` có modal xác nhận xóa).
 - **Tiêu chí hoàn thành:** Xem/lọc/tìm kiếm 20 bộ đề ETS/YBM mượt mà; bình luận thêm/sửa/xóa hoạt động đúng theo vai trò tác giả/Admin.
 
 ## Phase 3: Phòng thi (Resumable ExamSession) & Xem kết quả
@@ -27,10 +27,10 @@
 - **Tiêu chí hoàn thành:** Mua đề VIP hoặc nộp phí giáo viên xong quay lại app đồng bộ đúng trạng thái `SUCCESS` và tự mở khóa đề / chuyển `PENDING_REVIEW`.
 
 ## Phase 6: Lớp học trực tuyến, Xem trước PDF & Chấm bài
-- **Công việc:** `ClassroomsScreen` danh sách lớp + tham gia bằng mã (`?joinCode=`) + tạo lớp (`ROLE_TEACHER`). Chi tiết lớp 4 tab: Bảng tin (banner 8 màu/ảnh, xoay mã, đăng thông báo), Bài tập trên lớp (upload PDF ≤ 10 MiB, **xem trước PDF native bằng `pdfrx` từ `/preview` bytes**, tải xuống, giao bài tập TOEIC/PDF, học viên nộp/nộp lại bài PDF), Mọi người (mời ≤ 100 Gmail, duyệt/chặn/xóa), Điểm số (thống kê, sắp xếp, xem bài & chấm điểm `0–990` + nhận xét).
+- **Công việc:** `ClassroomsScreen` danh sách lớp + tham gia bằng mã (`?joinCode=`) + tạo lớp (`ROLE_TEACHER`). Chi tiết lớp 4 tab: Bảng tin (banner 8 màu/ảnh, xoay mã, đăng thông báo), Bài tập trên lớp (upload PDF ≤ 10 MiB, **xem trước PDF native bằng `flutter_pdfview` từ `/preview` bytes**, tải xuống, giao bài tập TOEIC/PDF, học viên nộp/nộp lại bài PDF), Mọi người (mời ≤ 100 Gmail, duyệt/chặn/xóa), Điểm số (thống kê, sắp xếp, xem bài & chấm điểm `0–990` + nhận xét).
 - **Tiêu chí hoàn thành:** Xem trước được PDF private trong app không cần trình duyệt ngoài; giáo viên giao bài/chấm bài & học viên nộp bài hoạt động đầy đủ.
 
 ## Phase 7: Nhóm màn hình Admin, Embedded Test Studio & Nghiệm thu
-- **Công việc:** `AdminDashboardScreen` (KPI + biểu đồ `fl_chart` + Audit Events), `UserManagementScreen` (khóa/mở khóa), `PaymentManagementScreen` (lọc & modal đối soát), `TeacherApplicationsAdminScreen` (duyệt/từ chối có lý do), `TestManagementScreen` (danh sách, metadata/VIP, xuất bản/nháp/xóa, và Test Builder wizard theo Part cho Admin/Teacher).
+- **Công việc:** `AdminDashboardScreen` (KPI + biểu đồ thanh ngang Editorial theo tháng + Audit Events), `UserManagementScreen` (khóa/mở khóa + sắp xếp), `PaymentManagementScreen` (lọc khoảng ngày/trạng thái/loại + modal đối soát), `TeacherApplicationsAdminScreen` (duyệt/từ chối có lý do), `TestManagementScreen` (danh sách, metadata/VIP, xuất bản/nháp/xóa, và Test Builder toàn màn hình theo Part cho Admin/Teacher).
 - **Tiêu chí hoàn thành:** Pass `flutter analyze` (0 errors); kiểm tra đủ 4 trạng thái Loading/Empty/Error/Success, touch target ≥ 48×48dp, bàn phím không che nút, Back Android không thoát nhầm phòng thi trên cả Android & iOS.
 
