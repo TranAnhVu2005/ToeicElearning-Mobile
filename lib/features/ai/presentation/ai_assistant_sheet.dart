@@ -119,12 +119,10 @@ class NunaAvatar extends StatelessWidget {
 class NunaFloatingButton extends StatelessWidget {
   const NunaFloatingButton({
     super.key,
-    this.heroTag,
     this.tooltip = 'Hỏi Trợ lý Nuna',
     required this.onPressed,
   });
 
-  final Object? heroTag;
   final String tooltip;
   final VoidCallback onPressed;
 
@@ -174,7 +172,6 @@ class AiAssistantOverlay extends StatelessWidget {
             MediaQuery.paddingOf(context).bottom +
             MediaQuery.viewInsetsOf(context).bottom,
         child: NunaFloatingButton(
-          heroTag: 'nuna_route_fab',
           tooltip: 'Hỏi Trợ lý Nuna',
           onPressed: () =>
               showAiAssistantSheet(context, pageContext: pageContext),

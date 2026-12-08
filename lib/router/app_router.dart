@@ -441,7 +441,6 @@ class _AppShell extends ConsumerWidget {
               right: 16,
               bottom: 16,
               child: NunaFloatingButton(
-                heroTag: 'nuna_global_fab',
                 tooltip: 'Hỏi Trợ lý Nuna',
                 onPressed: () =>
                     showAiAssistantSheet(context, pageContext: currentPath),

@@ -16,10 +16,10 @@ abstract final class AppAssets {
   // ===== Kho đề thi & Chi tiết đề thi =====
   static const String coursesLibrary = 'assets/img/courses/thuvien.jpg';
   static const String coursesBookBg = 'assets/img/courses/biasach.jpg';
-  static const String courseDetailOcean = 'assets/img/course-detail/ocean.jpg';
+  static const String courseDetailOcean = 'assets/img/courses/ocean.jpg';
 
   // ===== Phòng thi & Lớp học =====
-  static const String examHeaderBg = 'assets/img/exam-take/background.jpg';
+  static const String examHeaderBg = 'assets/img/exam/background.jpg';
   static const String classroomAutumn = 'assets/img/classrooms/muaThu.jpg';
 
   // ===== Liên hệ & Khuôn viên Đại học Cần Thơ =====
@@ -34,9 +34,7 @@ abstract final class AppAssets {
   // ===== Thông báo & Đăng ký giáo viên =====
   static const String notificationsNewspaper =
       'assets/img/notifications/newspaper.jpg';
-  static const String notificationsFrame =
-      'assets/img/notifications/thu_bao_quanh.png';
-  static const String teacherBg = 'assets/img/teacher-application/teacher.png';
+  static const String teacherBg = 'assets/img/teacher_application/teacher.png';
 
   // ===== Linh vật Cún Nuna (Toby) & Nền chat AI =====
   static const String nunaChatBg = 'assets/img/mascot/anh_cho_ban_sung.jpg';
@@ -46,7 +44,6 @@ abstract final class AppAssets {
       'assets/img/mascot/toby_using_laptop.png';
   static const String tobyStudyingBook =
       'assets/img/mascot/toby_studying_book.png';
-  static const String tobyThinking = 'assets/img/mascot/toby_thinking.png';
   static const String tobyCompletion = 'assets/img/mascot/toby_completion.png';
   static const String tobyEncouragement =
       'assets/img/mascot/toby_encouragement.png';

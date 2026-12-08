@@ -182,7 +182,6 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
         ),
       ),
       floatingActionButton: NunaFloatingButton(
-        heroTag: 'nuna_result_fab',
         tooltip: 'Hỏi Trợ lý Nuna về kết quả',
         onPressed: () => showAiAssistantSheet(
           context,

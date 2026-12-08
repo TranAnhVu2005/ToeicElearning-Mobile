@@ -75,24 +75,15 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/branding/
-    - assets/images/ai/
-    - assets/images/auth/
-    - assets/images/contact/
-    - assets/images/courses/
-    - assets/images/home/
-    - assets/images/notifications/
-    - assets/images/teacher_application/
     - assets/img/classrooms/
     - assets/img/contact/
-    - assets/img/course-detail/
     - assets/img/courses/
-    - assets/img/exam-take/
+    - assets/img/exam/
     - assets/img/home/
     - assets/img/layout/
     - assets/img/mascot/
     - assets/img/notifications/
-    - assets/img/teacher-application/
+    - assets/img/teacher_application/
     - .env
 
   # To add assets to your application, add an assets section, like this:
