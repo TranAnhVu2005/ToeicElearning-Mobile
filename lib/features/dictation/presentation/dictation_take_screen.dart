@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/theme/editorial_typography.dart';
 import '../../../core/utils/error_utils.dart';
@@ -658,6 +659,9 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
         ? target.length
         : typed.length.clamp(0, target.length);
 
+    final isFullMatch =
+        target.isNotEmpty && matched.length == target.length && typed.length == target.length;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -665,26 +669,59 @@ class _DictationTakeScreenState extends ConsumerState<DictationTakeScreen> {
         border: Border.all(color: EditorialColors.line),
         borderRadius: BorderRadius.circular(3),
       ),
-      child: Wrap(
-        spacing: 5,
-        runSpacing: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < target.length; i++)
-            Text(
-              i >= visibleCount
-                  ? '*****'
-                  : (matched.contains(i) || _revealClause)
-                  ? target[i]
-                  : '*****',
-              style: TextStyle(
-                color: matched.contains(i)
-                    ? Colors.green.shade700
-                    : i < visibleCount
-                    ? EditorialColors.danger
-                    : EditorialColors.muted,
-                fontWeight: FontWeight.w600,
+          Row(
+            children: [
+              Image.asset(
+                isFullMatch
+                    ? AppAssets.tobyCompletion
+                    : AppAssets.tobyEncouragement,
+                width: 34,
+                height: 34,
+                fit: BoxFit.contain,
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  isFullMatch
+                      ? 'Chính xác hoàn toàn! Tiếp tục phát huy nhé.'
+                      : 'Gần đúng rồi — hãy xem các từ gợi ý màu xanh bên dưới.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isFullMatch
+                        ? EditorialColors.success
+                        : EditorialColors.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 5,
+            runSpacing: 6,
+            children: [
+              for (var i = 0; i < target.length; i++)
+                Text(
+                  i >= visibleCount
+                      ? '*****'
+                      : (matched.contains(i) || _revealClause)
+                      ? target[i]
+                      : '*****',
+                  style: TextStyle(
+                    color: matched.contains(i)
+                        ? Colors.green.shade700
+                        : i < visibleCount
+                        ? EditorialColors.danger
+                        : EditorialColors.muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );

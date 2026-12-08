@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/theme/editorial_typography.dart';
 import '../../../core/utils/date_time_utils.dart';
@@ -11,6 +12,7 @@ import '../../../core/utils/role_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../ai/presentation/ai_assistant_sheet.dart';
 import '../../auth/application/auth_controller.dart';
 import '../../payments/data/payments_repository.dart';
 import '../../results/data/results_repository.dart';
@@ -204,11 +206,37 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     final allowed = access['hasAccess'] == true || !vip || isAdmin;
 
     return Container(
-      color: EditorialColors.secondary,
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      decoration: const BoxDecoration(
+        color: EditorialColors.secondary,
+        border: Border(bottom: BorderSide(color: EditorialColors.lineLight)),
+      ),
+      child: Stack(
         children: [
+          Positioned.fill(
+            child: Image.asset(
+              AppAssets.courseDetailOcean,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: .70),
+                    Colors.white.withValues(alpha: .94),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           const Text(
             'Trang chủ  /  Đề thi  /',
             style: TextStyle(color: EditorialColors.muted),
@@ -277,6 +305,9 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
           ],
         ],
       ),
+    ),
+        ],
+      ),
     );
   }
 
@@ -331,6 +362,32 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFFBEB),
+            border: Border.all(color: const Color(0xFFFDE68A)),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Row(
+            children: [
+              Image.asset(
+                AppAssets.tobyStudyingBook,
+                width: 34,
+                height: 34,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Mẹo từ Nuna: Luyện từng phần và chọn mức thời gian phù hợp giúp bạn làm chắc từng dạng câu hỏi trước khi thi Full Test.',
+                  style: TextStyle(fontSize: 13, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
         const Text(
           'Chọn phần thi bạn muốn làm',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -385,6 +442,21 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
           child: FilledButton(
             onPressed: () => _begin(user),
             child: const Text('Bắt đầu luyện tập'),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: () =>
+                showAiAssistantSheet(context, pageContext: 'course-detail'),
+            icon: Image.asset(
+              AppAssets.tobyUsingLaptop,
+              width: 22,
+              height: 22,
+              fit: BoxFit.contain,
+            ),
+            label: const Text('Hỏi Nuna kinh nghiệm làm đề'),
           ),
         ),
       ],

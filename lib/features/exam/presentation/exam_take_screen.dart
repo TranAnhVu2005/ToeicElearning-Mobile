@@ -8,6 +8,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/theme/editorial_typography.dart';
 import '../../../core/utils/error_utils.dart';
@@ -656,7 +657,18 @@ class _ExamTakeScreenState extends ConsumerState<ExamTakeScreen> {
     );
   }
 
-  Widget _summaryBar() => Padding(
+  Widget _summaryBar() => Container(
+    decoration: BoxDecoration(
+      image: DecorationImage(
+        image: const AssetImage(AppAssets.examHeaderBg),
+        fit: BoxFit.cover,
+        colorFilter: ColorFilter.mode(
+          Colors.white.withValues(alpha: .88),
+          BlendMode.srcOver,
+        ),
+      ),
+      border: const Border(bottom: BorderSide(color: EditorialColors.lineLight)),
+    ),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     child: Row(
       children: [

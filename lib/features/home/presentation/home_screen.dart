@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/widgets/empty_view.dart';
 import '../../../core/widgets/error_view.dart';
+import '../../ai/presentation/ai_assistant_sheet.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../courses/data/courses_repository.dart';
 
 /// Màn hình Trang chủ Editorial: Hero slideshow 4 ảnh, lộ trình học 3 bước,
@@ -22,10 +25,10 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const _slides = [
-    ('assets/images/home/background_sach.jpg', 'English', 'is life'),
-    ('assets/images/home/bangtrang.jpg', 'Learn', 'with purpose'),
-    ('assets/images/home/cacChuCai.jpg', 'Practice', 'every day'),
-    ('assets/images/home/toeic_980_co_ban_tay.jpg', 'Reach', 'your next score'),
+    (AppAssets.heroBooks, 'English', 'is life'),
+    (AppAssets.heroWhiteboard, 'Learn', 'with purpose'),
+    (AppAssets.heroLetters, 'Practice', 'every day'),
+    (AppAssets.heroToeic980, 'Reach', 'your next score'),
   ];
   final _controller = PageController();
   Timer? _timer;
@@ -112,8 +115,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
+            _topBrandBar(context),
             _hero(context),
             _learningPath(context),
+            _nunaCompanionCard(context),
             _featuredSection(context),
             _parts(context),
             const SizedBox(height: 24),
@@ -273,25 +278,122 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ),
   );
 
+  /// Thanh thương hiệu trên cùng của Trang chủ: Logo, tên TOEIC ELearning và pill Streak của người dùng.
+  Widget _topBrandBar(BuildContext context) {
+    final user = ref.watch(authControllerProvider).valueOrNull;
+    final streak = user?['currentStreak'] ?? 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: const BoxDecoration(
+        color: EditorialColors.navBg,
+        border: Border(bottom: BorderSide(color: EditorialColors.lineLight)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Image.asset(
+              AppAssets.logo,
+              width: 34,
+              height: 34,
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Text.rich(
+            TextSpan(
+              text: 'TOEIC ',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: EditorialColors.primary,
+              ),
+              children: [
+                TextSpan(
+                  text: 'ELearning',
+                  style: TextStyle(color: EditorialColors.accent),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          if (user != null)
+            InkWell(
+              onTap: () => context.go('/profile'),
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: EditorialColors.surface,
+                  border: Border.all(color: EditorialColors.line),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      AppAssets.streakDog,
+                      width: 22,
+                      height: 22,
+                      fit: BoxFit.contain,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$streak ngày',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _learningPath(BuildContext context) => Container(
-    color: EditorialColors.secondary,
-    padding: const EdgeInsets.all(24),
+    decoration: BoxDecoration(
+      image: DecorationImage(
+        image: const AssetImage(AppAssets.homeWoodBg),
+        fit: BoxFit.cover,
+        colorFilter: ColorFilter.mode(
+          EditorialColors.secondary.withValues(alpha: .84),
+          BlendMode.srcOver,
+        ),
+      ),
+    ),
+    padding: const EdgeInsets.all(20),
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(
-          'TOEIC LISTENING AND READING',
-          style: TextStyle(
-            color: EditorialColors.accent,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .6,
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: EditorialColors.accentSoft,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: const Text(
+              'TOEIC LISTENING & READING',
+              style: TextStyle(
+                color: EditorialColors.accent,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.0,
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         const Text(
           'Luyện thi với lộ trình rõ ràng',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 28,
+            fontSize: 26,
             fontWeight: FontWeight.w700,
             color: EditorialColors.primary,
           ),
@@ -305,11 +407,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 16),
         ClipRRect(
           borderRadius: BorderRadius.circular(3),
-          child: Image.asset(
-            'assets/images/home/lambai.jpg',
-            height: 190,
-            width: double.infinity,
-            fit: BoxFit.cover,
+          child: Stack(
+            children: [
+              Image.asset(
+                AppAssets.homePractice,
+                height: 205,
+                width: double.infinity,
+                fit: BoxFit.cover,
+              ),
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  color: Colors.white.withValues(alpha: .94),
+                  child: const Text(
+                    'YOUR DAILY PRACTICE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: EditorialColors.accent,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  color: Colors.white.withValues(alpha: .95),
+                  child: const Text(
+                    'Small step - big progress',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: EditorialColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -343,6 +489,95 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ],
+    ),
+  );
+
+  /// Thẻ Cún Nuna đồng hành trên Trang chủ — bám sát bố cục web nhưng gọn gàng cho màn hình dọc.
+  Widget _nunaCompanionCard(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: EditorialColors.surface,
+        border: Border.all(color: EditorialColors.lineLight),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Image.asset(
+                AppAssets.tobyMainCheering,
+                width: 64,
+                height: 64,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CÚN NUNA',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.accent,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Luôn cổ vũ bạn mỗi ngày',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.primary,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Giữ chuỗi Streak học tập, nhận giải thích từng câu và lời khuyên ôn thi.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: EditorialColors.muted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: () =>
+                        showAiAssistantSheet(context, pageContext: '/'),
+                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text('Hỏi Nuna'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton(
+                    onPressed: () => context.go('/courses'),
+                    child: const Text('Khám phá kho đề'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 

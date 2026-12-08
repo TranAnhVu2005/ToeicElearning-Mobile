@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/utils/error_utils.dart';
@@ -310,10 +311,32 @@ class _TeacherApplicationScreenState
                     ),
                   if (!_canApply) _processSteps(),
                   const SizedBox(height: 16),
-                  Image.asset(
-                    'assets/images/teacher_application/teacher_application.png',
-                    height: 210,
-                    fit: BoxFit.contain,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Stack(
+                      children: [
+                        Image.asset(
+                          AppAssets.teacherBg,
+                          height: 210,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                        ),
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white.withValues(alpha: .15),
+                                  Colors.white.withValues(alpha: .55),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

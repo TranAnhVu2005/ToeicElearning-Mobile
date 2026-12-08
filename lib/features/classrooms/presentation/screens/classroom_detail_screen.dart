@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/constants/app_assets.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
@@ -693,6 +694,20 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
     );
   }
 
+  ImageProvider _classroomBannerImage(String? rawBanner) {
+    final value = (rawBanner ?? '').trim();
+    if (value == 'preset:library') {
+      return const AssetImage(AppAssets.coursesLibrary);
+    }
+    if (value == 'preset:campus') {
+      return const AssetImage(AppAssets.contactOverview);
+    }
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      return NetworkImage(value);
+    }
+    return const AssetImage(AppAssets.classroomAutumn);
+  }
+
   Widget _streamTab(Map<String, dynamic> cls) {
     final themeColor = _themeColor(cls);
     final joinCode = (cls['joinCode'] ?? '—').toString();
@@ -707,7 +722,14 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: themeColor.withValues(alpha: .12),
+              image: DecorationImage(
+                image: _classroomBannerImage(cls['bannerUrl']?.toString()),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(
+                  themeColor.withValues(alpha: .72),
+                  BlendMode.srcOver,
+                ),
+              ),
               border: Border.all(color: themeColor, width: 1.5),
               borderRadius: BorderRadius.circular(4),
             ),
@@ -716,15 +738,18 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
               children: [
                 Text(
                   '${cls['className'] ?? 'Lớp học'}',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
-                    color: themeColor,
+                    color: Colors.white,
                   ),
                 ),
                 if (desc.isNotEmpty) ...[
                   const SizedBox(height: 6),
-                  Text(desc, style: const TextStyle(height: 1.4)),
+                  Text(
+                    desc,
+                    style: const TextStyle(height: 1.4, color: Colors.white),
+                  ),
                 ],
                 if (_isOwnerTeacher || joinCode != '—') ...[
                   const SizedBox(height: 10),
@@ -732,11 +757,15 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
                     children: [
                       Text(
                         'Mã lớp: $joinCode',
-                        style: EditorialTypography.technical(fontSize: 15),
+                        style: EditorialTypography.technical(
+                          fontSize: 15,
+                          color: Colors.white,
+                        ),
                       ),
                       if (joinCode != '—')
                         IconButton(
                           tooltip: 'Sao chép mã lớp',
+                          color: Colors.white,
                           onPressed: () async {
                             await Clipboard.setData(
                               ClipboardData(text: joinCode),
@@ -756,18 +785,20 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
                 ],
                 if (_isOwnerTeacher)
                   Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      TextButton.icon(
+                      FilledButton.tonalIcon(
                         onPressed: () => _editClass(cls),
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
                         label: const Text('Chỉnh sửa lớp'),
                       ),
-                      TextButton.icon(
+                      FilledButton.tonalIcon(
                         onPressed: () => _changeAppearance(cls),
-                        icon: const Icon(Icons.palette_outlined),
+                        icon: const Icon(Icons.palette_outlined, size: 18),
                         label: const Text('Giao diện'),
                       ),
-                      TextButton.icon(
+                      FilledButton.tonalIcon(
                         onPressed: () async {
                           try {
                             await ref
@@ -785,7 +816,7 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
                             _showError(error);
                           }
                         },
-                        icon: const Icon(Icons.refresh),
+                        icon: const Icon(Icons.refresh, size: 18),
                         label: const Text('Đổi mã lớp'),
                       ),
                     ],
@@ -827,10 +858,47 @@ class _ClassroomDetailScreenState extends ConsumerState<ClassroomDetailScreen>
             ),
           ],
           const SizedBox(height: 16),
-          const EmptyView(
-            message:
-                'Thông báo bảng tin được gửi trực tiếp qua Hộp thư Thông báo trong app và Gmail của học viên.',
-            icon: Icons.campaign_outlined,
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: EditorialColors.surface,
+              border: Border.all(color: EditorialColors.lineLight),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Row(
+              children: [
+                Image.asset(
+                  AppAssets.tobyStudyingBook,
+                  width: 58,
+                  height: 58,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Đây là nơi bạn giao tiếp với lớp học của mình',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: EditorialColors.primary,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Thông báo bảng tin được gửi trực tiếp qua Hộp thư Thông báo trong app và Gmail của học viên.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: EditorialColors.muted,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

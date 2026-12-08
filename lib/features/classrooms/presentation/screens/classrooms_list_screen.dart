@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/constants/app_assets.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/network_providers.dart';
 import '../../../../core/theme/editorial_colors.dart';
@@ -322,9 +323,45 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
                   ),
                 )
               else if (_classes.isEmpty)
-                const SizedBox(
-                  height: 240,
-                  child: EmptyView(message: 'Bạn chưa có lớp học nào.'),
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: EditorialColors.surface,
+                    border: Border.all(color: EditorialColors.lineLight),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Column(
+                    children: [
+                      Image.asset(
+                        AppAssets.tobyStudyingBook,
+                        width: 108,
+                        height: 108,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Chào mừng bạn đến với Không gian Lớp học TOEIC',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: EditorialColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        isTeacher
+                            ? 'Tạo lớp học đầu tiên để nhận mã lớp, đăng thông báo, tải tài liệu PDF và giao bài tập cho học viên.'
+                            : 'Nhập mã lớp (Class Code) ở trên để tham gia lớp học cùng giáo viên của bạn.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: EditorialColors.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 )
               else
                 for (final item in _classes) _classroomCard(item),
@@ -348,29 +385,13 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
 
     return Card(
       elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(3),
-        side: BorderSide(color: themeColor, width: 1.5),
+        borderRadius: BorderRadius.circular(4),
+        side: BorderSide(color: themeColor.withValues(alpha: .7), width: 1.2),
       ),
-      child: ListTile(
-        minVerticalPadding: 12,
-        leading: CircleAvatar(
-          backgroundColor: themeColor.withValues(alpha: .15),
-          child: Icon(Icons.school_outlined, color: themeColor),
-        ),
-        title: Text(
-          className,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          '${teacherName.isEmpty ? '' : 'GV: $teacherName\n'}${isOwner ? 'Chủ nhiệm lớp' : _memberStatusLabel(status)}',
-        ),
-        isThreeLine: teacherName.isNotEmpty,
-        trailing: Icon(
-          canOpen ? Icons.chevron_right : Icons.lock_outline,
-          color: canOpen ? EditorialColors.primary : EditorialColors.muted,
-        ),
+      child: InkWell(
         onTap: () {
           if (!canOpen) {
             AppFeedback.toast(
@@ -384,6 +405,61 @@ class _ClassroomsScreenState extends ConsumerState<ClassroomsScreen> {
           }
           context.push('/classrooms/$classId', extra: item);
         },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 68,
+              decoration: BoxDecoration(
+                image: DecorationImage(
+                  image: const AssetImage(AppAssets.classroomAutumn),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(
+                    themeColor.withValues(alpha: .68),
+                    BlendMode.srcOver,
+                  ),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      className,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    canOpen ? Icons.chevron_right : Icons.lock_outline,
+                    color: Colors.white,
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${teacherName.isEmpty ? '' : 'GV: $teacherName · '}${isOwner ? 'Chủ nhiệm lớp' : _memberStatusLabel(status)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: EditorialColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

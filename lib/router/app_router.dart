@@ -440,12 +440,11 @@ class _AppShell extends ConsumerWidget {
             Positioned(
               right: 16,
               bottom: 16,
-              child: FloatingActionButton(
+              child: NunaFloatingButton(
                 heroTag: 'nuna_global_fab',
                 tooltip: 'Hỏi Trợ lý Nuna',
                 onPressed: () =>
                     showAiAssistantSheet(context, pageContext: currentPath),
-                child: const Icon(Icons.smart_toy_outlined),
               ),
             ),
           ],

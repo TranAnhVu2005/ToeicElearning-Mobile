@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/utils/error_utils.dart';
@@ -277,6 +278,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
   Widget _notificationsBody() => Column(
     children: [
+      _newspaperHeader(),
+      const SizedBox(height: 8),
       SizedBox(
         height: 52,
         child: ListView(
@@ -368,7 +371,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                   children: [
                     const SizedBox(height: 36),
                     Image.asset(
-                      'assets/images/notifications/toby_sleeping.png',
+                      AppAssets.tobySleeping,
                       height: 130,
                     ),
                     const SizedBox(height: 12),
@@ -465,6 +468,102 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ),
     );
   }
+
+  /// Banner đầu trang Thông báo lấy cảm hứng từ mục báo giấy của web, tối ưu gọn cho mobile.
+  Widget _newspaperHeader() {
+    final total = _rows.length;
+    final readCount = (total - _unreadCount).clamp(0, total);
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: EditorialColors.lineLight)),
+      ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              AppAssets.notificationsNewspaper,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withValues(alpha: .76),
+                    Colors.white.withValues(alpha: .96),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Theo dõi kết quả bài thi TOEIC, bài tập lớp và giao dịch VIP.',
+                  style: TextStyle(fontSize: 13, color: EditorialColors.text),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _kpiChip('Hiển thị', '$total'),
+                    const SizedBox(width: 8),
+                    _kpiChip('Chưa đọc', '$_unreadCount', highlight: true),
+                    const SizedBox(width: 8),
+                    _kpiChip('Đã đọc', '$readCount'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _kpiChip(String label, String value, {bool highlight = false}) =>
+      Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: highlight
+                ? EditorialColors.accentSoft
+                : Colors.white.withValues(alpha: .92),
+            border: Border.all(
+              color: highlight ? EditorialColors.accent : EditorialColors.line,
+            ),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: EditorialColors.muted,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: highlight
+                      ? EditorialColors.accent
+                      : EditorialColors.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 
   Widget _pagination() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),

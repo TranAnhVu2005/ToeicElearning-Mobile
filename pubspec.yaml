@@ -83,6 +83,16 @@ flutter:
     - assets/images/home/
     - assets/images/notifications/
     - assets/images/teacher_application/
+    - assets/img/classrooms/
+    - assets/img/contact/
+    - assets/img/course-detail/
+    - assets/img/courses/
+    - assets/img/exam-take/
+    - assets/img/home/
+    - assets/img/layout/
+    - assets/img/mascot/
+    - assets/img/notifications/
+    - assets/img/teacher-application/
     - .env
 
   # To add assets to your application, add an assets section, like this:

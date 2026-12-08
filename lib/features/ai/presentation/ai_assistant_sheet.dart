@@ -12,6 +12,7 @@ import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -51,6 +52,111 @@ Future<void> showAiAssistantSheet(
   ),
 );
 
+/// Ảnh đại diện tròn của linh vật Nuna (Toby), dùng thống nhất cho nút nổi, header chat và nút hỏi nhanh.
+class NunaAvatar extends StatelessWidget {
+  const NunaAvatar({
+    super.key,
+    this.size = 40,
+    this.assetPath = AppAssets.tobyUsingLaptop,
+    this.showOnlineDot = true,
+  });
+
+  final double size;
+  final String assetPath;
+  final bool showOnlineDot;
+
+  @override
+  Widget build(BuildContext context) {
+    final dotSize = (size * 0.24).clamp(8.0, 13.0);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(
+                color: EditorialColors.lineLight,
+                width: 1.5,
+              ),
+            ),
+            child: ClipOval(
+              child: Padding(
+                padding: EdgeInsets.all(size >= 48 ? 4 : 3),
+                child: Image.asset(
+                  assetPath,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          if (showOnlineDot)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: Container(
+                width: dotSize,
+                height: dotSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF22C55E),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Nút nổi tròn mở Trợ lý AI Nuna với hình linh vật Toby giống phiên bản web (đạt chuẩn >= 48x48dp).
+class NunaFloatingButton extends StatelessWidget {
+  const NunaFloatingButton({
+    super.key,
+    this.heroTag,
+    this.tooltip = 'Hỏi Trợ lý Nuna',
+    required this.onPressed,
+  });
+
+  final Object? heroTag;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: tooltip,
+    child: Tooltip(
+      message: tooltip,
+      child: Material(
+        shape: const CircleBorder(),
+        color: Colors.white,
+        elevation: 6,
+        shadowColor: Colors.black26,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: const SizedBox(
+            width: 56,
+            height: 56,
+            child: NunaAvatar(
+              size: 56,
+              assetPath: AppAssets.tobyMainCheering,
+              showOnlineDot: true,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Lớp phủ gắn nút mở Trợ lý AI Nuna trên các màn hình ngoài `ShellRoute` (Login, Register, Contact, PaymentResult).
 class AiAssistantOverlay extends StatelessWidget {
   const AiAssistantOverlay({super.key, required this.child, this.pageContext});
@@ -67,12 +173,11 @@ class AiAssistantOverlay extends StatelessWidget {
             16 +
             MediaQuery.paddingOf(context).bottom +
             MediaQuery.viewInsetsOf(context).bottom,
-        child: FloatingActionButton(
+        child: NunaFloatingButton(
           heroTag: 'nuna_route_fab',
           tooltip: 'Hỏi Trợ lý Nuna',
           onPressed: () =>
               showAiAssistantSheet(context, pageContext: pageContext),
-          child: const Icon(Icons.smart_toy_outlined),
         ),
       ),
     ],
@@ -521,7 +626,7 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
           fit: StackFit.expand,
           children: [
             Image.asset(
-              'assets/images/ai/anh_cho_ban_sung.jpg',
+              AppAssets.nunaChatBg,
               fit: BoxFit.cover,
             ),
             ColoredBox(color: Colors.white.withValues(alpha: .92)),
@@ -585,9 +690,9 @@ class _AiAssistantSheetState extends ConsumerState<AiAssistantSheet> {
     color: Colors.white.withValues(alpha: .96),
     child: Row(
       children: [
-        const CircleAvatar(
-          backgroundColor: EditorialColors.accentSoft,
-          child: Icon(Icons.smart_toy_outlined, color: EditorialColors.accent),
+        const NunaAvatar(
+          size: 40,
+          assetPath: AppAssets.tobyUsingLaptop,
         ),
         const SizedBox(width: 10),
         const Expanded(

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/utils/role_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -88,9 +90,10 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
           onRefresh: load,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              adminNavigation(context),
+              _adminHeaderBanner(context),
+              const SizedBox(height: 12),
               if (!admin)
                 SizedBox(
                   height: 220,
@@ -161,6 +164,63 @@ abstract class AdminScreenState<T extends ConsumerStatefulWidget>
                     load();
                   },
             child: const Text('Trang sau'),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Banner đầu trang Quản trị lấy cảm hứng từ `AdminPageHeader` trên web (ảnh thư viện + gradient sáng).
+  Widget _adminHeaderBanner(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: EditorialColors.lineLight),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            AppAssets.coursesLibrary,
+            fit: BoxFit.cover,
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.white.withValues(alpha: .72),
+                  Colors.white.withValues(alpha: .97),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title.toUpperCase(),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: EditorialColors.primary,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Theo dõi hệ thống, người dùng, đề thi, giao dịch PayOS và hồ sơ giáo viên.',
+                style: TextStyle(fontSize: 12, color: EditorialColors.muted),
+              ),
+              const SizedBox(height: 10),
+              adminNavigation(context),
+            ],
           ),
         ),
       ],

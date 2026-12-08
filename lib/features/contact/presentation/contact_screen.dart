@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/date_time_utils.dart';
 import '../../../core/widgets/app_feedback.dart';
@@ -51,9 +52,7 @@ class ContactScreen extends StatelessWidget {
               height: 180,
               decoration: BoxDecoration(
                 image: const DecorationImage(
-                  image: AssetImage(
-                    'assets/images/courses/courses_library.jpg',
-                  ),
+                  image: AssetImage(AppAssets.coursesLibrary),
                   fit: BoxFit.cover,
                 ),
                 border: Border.all(color: EditorialColors.line),
@@ -134,7 +133,7 @@ class ContactScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             _ContactCard(
-              image: 'assets/images/contact/contact_zalo.png',
+              image: AppAssets.contactZalo,
               heading: 'ĐIỆN THOẠI / ZALO TRỰC TIẾP',
               value: '0359 906 510',
               detail:
@@ -147,7 +146,7 @@ class ContactScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _ContactCard(
-              image: 'assets/images/contact/contact_email.png',
+              image: AppAssets.contactEmail,
               heading: 'HỘP THƯ ĐIỆN TỬ',
               value: _email,
               detail:
@@ -183,13 +182,107 @@ class ContactScreen extends StatelessWidget {
               detail:
                   'Mọi đóng góp về giao diện làm bài, tốc độ phát audio hoặc tính năng ôn tập đều được ghi nhận.',
             ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: Image.asset(
-                'assets/images/contact/contact_daihoccantho.jpg',
-                height: 180,
-                fit: BoxFit.cover,
+            const SizedBox(height: 16),
+            const Text(
+              'HÌNH ẢNH KHUÔN VIÊN ĐẠI HỌC CẦN THƠ',
+              style: TextStyle(
+                color: EditorialColors.accent,
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 196,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 4,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  const gallery = [
+                    (AppAssets.contactCtuGate, 'Cổng Đại học Cần Thơ'),
+                    (AppAssets.contactTurtleHall, 'Hội trường Rùa'),
+                    (AppAssets.contactAdminBuilding, 'Nhà điều hành'),
+                    (AppAssets.contactOverview, 'Toàn cảnh khuôn viên'),
+                  ];
+                  final item = gallery[index];
+                  return SizedBox(
+                    width: 240,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(item.$1, fit: BoxFit.cover),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              color: Colors.black.withValues(alpha: .58),
+                              child: Text(
+                                item.$2,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              decoration: BoxDecoration(
+                color: EditorialColors.surface,
+                border: Border.all(color: EditorialColors.lineLight),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Image.asset(
+                    AppAssets.homePractice,
+                    height: 150,
+                    fit: BoxFit.cover,
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'MỖI GÓP Ý CỦA BẠN LÀ NHỮNG ĐIỀU ĐÁNG QUÝ MÀ CHÚNG TÔI SẼ CHẮT LỌC ĐỂ NÂNG CẤP HỆ THỐNG',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: EditorialColors.accent,
+                            height: 1.4,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Cùng tạo ra một cộng đồng học tiếng Anh sạch, đẹp và cùng nhau tiến bộ nhé.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: EditorialColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

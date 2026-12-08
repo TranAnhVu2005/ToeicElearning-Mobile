@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/date_time_utils.dart';
@@ -113,21 +114,43 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    'assets/images/courses/courses_library.jpg',
+                    AppAssets.coursesLibrary,
                     fit: BoxFit.cover,
                   ),
-                  ColoredBox(color: Colors.white.withValues(alpha: .58)),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: .52),
+                          Colors.white.withValues(alpha: .94),
+                        ],
+                      ),
+                    ),
+                  ),
                   const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'Thư viện đề thi TOEIC',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w700,
-                          color: EditorialColors.primary,
+                      Text.rich(
+                        TextSpan(
+                          text: 'Thư viện đề thi ',
+                          style: TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w700,
+                            color: EditorialColors.primary,
+                          ),
+                          children: [
+                            TextSpan(
+                              text: 'TOEIC',
+                              style: TextStyle(
+                                color: EditorialColors.accent,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ],
                         ),
+                        textAlign: TextAlign.center,
                       ),
                       SizedBox(height: 6),
                       Text(
@@ -341,7 +364,41 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
               )
             else ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: EditorialColors.surface,
+                    border: Border.all(color: EditorialColors.lineLight),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                  child: Row(
+                    children: [
+                      Image.asset(
+                        AppAssets.tobyStudyingBook,
+                        width: 36,
+                        height: 36,
+                        fit: BoxFit.contain,
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Chọn đề nào hôm nay? Bạn có thể luyện từng Part hoặc làm Full Test 120 phút.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: EditorialColors.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -441,28 +498,16 @@ class _ExamCard extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               decoration: const BoxDecoration(color: EditorialColors.secondary),
               child: cover.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'Chưa có ảnh',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: EditorialColors.muted,
-                          fontSize: 12,
-                        ),
-                      ),
+                  ? Image.asset(
+                      AppAssets.coursesBookBg,
+                      fit: BoxFit.cover,
                     )
                   : Image.network(
                       cover,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Center(
-                        child: Text(
-                          'Chưa có ảnh',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: EditorialColors.muted,
-                            fontSize: 12,
-                          ),
-                        ),
+                      errorBuilder: (_, _, _) => Image.asset(
+                        AppAssets.coursesBookBg,
+                        fit: BoxFit.cover,
                       ),
                     ),
             ),

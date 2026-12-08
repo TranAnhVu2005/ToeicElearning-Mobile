@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/utils/error_utils.dart';
 import '../../../core/utils/role_utils.dart';
@@ -128,13 +129,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: Image.asset(
-                        'assets/images/auth/courses_books.jpg',
+                        AppAssets.heroToeic980,
                         height: (constraints.maxHeight * .2).clamp(120, 190),
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 14),
+                    const _NunaWelcomeBanner(
+                      assetPath: AppAssets.tobyMainCheering,
+                      boldPrefix: 'Cún Nuna chào bạn! ',
+                      message: 'Đăng nhập để giữ chuỗi Streak hôm nay nhé!',
+                    ),
+                    const SizedBox(height: 14),
                     const Text(
                       'TOEIC LEARNING',
                       style: TextStyle(
@@ -345,6 +352,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const _NunaWelcomeBanner(
+                    assetPath: AppAssets.tobyHoldingHeart,
+                    boldPrefix: 'Làm bạn cùng Nuna! ',
+                    message:
+                        'Tạo tài khoản để luyện đề và theo dõi tiến độ học tiếng Anh nhé!',
+                  ),
+                  const SizedBox(height: 16),
                   if (_error != null) ...[
                     _Notice(_error!, danger: true),
                     Align(
@@ -465,6 +479,55 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _NunaWelcomeBanner extends StatelessWidget {
+  const _NunaWelcomeBanner({
+    required this.assetPath,
+    required this.boldPrefix,
+    required this.message,
+  });
+
+  final String assetPath;
+  final String boldPrefix;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    decoration: BoxDecoration(
+      color: EditorialColors.accentSoft,
+      border: Border.all(color: EditorialColors.lineLight),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: Row(
+      children: [
+        Image.asset(assetPath, width: 34, height: 34, fit: BoxFit.contain),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: boldPrefix,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: EditorialColors.accent,
+              ),
+              children: [
+                TextSpan(
+                  text: message,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w400,
+                    color: EditorialColors.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     ),
   );
 }

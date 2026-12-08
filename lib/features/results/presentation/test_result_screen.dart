@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/theme/editorial_colors.dart';
 import '../../../core/theme/editorial_typography.dart';
 import '../../../core/utils/date_time_utils.dart';
@@ -180,7 +181,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
           icon: const Icon(Icons.arrow_back),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: NunaFloatingButton(
         heroTag: 'nuna_result_fab',
         tooltip: 'Hỏi Trợ lý Nuna về kết quả',
         onPressed: () => showAiAssistantSheet(
@@ -188,7 +189,6 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
           resultId: widget.resultId,
           pageContext: 'test-result',
         ),
-        child: const Icon(Icons.smart_toy_outlined),
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -221,6 +221,110 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                 )
               : _content(),
         ),
+      ),
+    );
+  }
+
+  /// Thẻ "NHẬN XÉT TỪ NUNA" chọn linh vật Toby theo tỷ lệ câu đúng và hỗ trợ nhảy tới câu sai đầu tiên.
+  Widget _nunaResultCommentCard(
+    List<Map<String, dynamic>> questions,
+    Map<String, dynamic> result,
+  ) {
+    final total = (result['totalQuestions'] as num?)?.toInt() ?? questions.length;
+    final correctCount = (result['correctCount'] as num?)?.toInt() ??
+        questions.where((q) => q['isCorrect'] == true).length;
+    final ratio = total > 0 ? correctCount / total : 0.0;
+    final firstWrongIndex = questions.indexWhere((q) => q['isCorrect'] != true);
+    final wrongCount = _wrongQuestionIds.length;
+
+    final mascotAsset = ratio >= 0.8
+        ? AppAssets.tobyWinningTrophy
+        : ratio >= 0.5
+        ? AppAssets.tobyCompletion
+        : AppAssets.tobyEncouragement;
+
+    final headline = ratio >= 0.8
+        ? 'Xuất sắc! Bạn đã nắm rất chắc bài này.'
+        : ratio >= 0.5
+        ? 'Khá tốt! Hãy xem lại các câu chưa đúng nhé.'
+        : 'Bạn đã hoàn thành bài thi. Còn $wrongCount câu cần xem lại.';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: EditorialColors.surface,
+        border: Border.all(color: EditorialColors.lineLight),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Image.asset(
+                mascotAsset,
+                width: 60,
+                height: 60,
+                fit: BoxFit.contain,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'NHẬN XÉT TỪ NUNA',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.accent,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      headline,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: EditorialColors.primary,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (firstWrongIndex >= 0)
+                SizedBox(
+                  height: 48,
+                  child: FilledButton(
+                    onPressed: () => _jumpToQuestion(firstWrongIndex),
+                    child: Text(
+                      'Chữa câu sai đầu tiên (#${questions[firstWrongIndex]['questionNumber'] ?? firstWrongIndex + 1})',
+                    ),
+                  ),
+                ),
+              SizedBox(
+                height: 48,
+                child: OutlinedButton(
+                  onPressed: () => showAiAssistantSheet(
+                    context,
+                    resultId: widget.resultId,
+                    pageContext: 'test-result',
+                  ),
+                  child: const Text('Phân tích cùng Nuna'),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -409,6 +513,8 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
             ),
           ],
           const SizedBox(height: 16),
+          _nunaResultCommentCard(questions, r),
+          const SizedBox(height: 16),
           if (questions.isNotEmpty) ...[
             _palette(questions),
             const SizedBox(height: 12),
@@ -587,9 +693,10 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                     ),
                     pageContext: 'test-result',
                   ),
-                  icon: const Icon(
-                    Icons.smart_toy_outlined,
-                    color: EditorialColors.accent,
+                  icon: const NunaAvatar(
+                    size: 28,
+                    assetPath: AppAssets.tobyMainCheering,
+                    showOnlineDot: false,
                   ),
                 ),
                 Icon(
